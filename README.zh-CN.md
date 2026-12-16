@@ -1,58 +1,36 @@
 <div align="center">
 
-<img src="public/halo.svg" alt="Kivotos Rig Studio 光环徽标" width="64" height="64" />
+<img src="public/halo.svg" width="56" alt="">
 
-# KIVOTOS RIG STUDIO
+# Kivotos Rig Studio
 
-**蔚蓝档案 3D 小人跨角色换骨、全道具与家具交互、多槽位合体胜利换人及原生透明 GIF 导出工作台**
+[English](README.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-<p>
-  <a href="README.md">English</a> ·
-  <strong>简体中文</strong> ·
-  <a href="README.ja.md">日本語</a> ·
-  <a href="README.ko.md">한국어</a>
-</p>
+在浏览器里让《蔚蓝档案》的一位学生演另一位的动作，调好镜头，导出透明动图。
 
-<p>
-  <a href="https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/">Hugging Face</a>
-  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0F1B2D" alt="React 19" />
-  <img src="https://img.shields.io/badge/Three.js-WebGL2-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
-  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/%E9%9B%B6%E6%A8%A1%E5%9E%8B%E5%85%A5%E5%BA%93-Wiki_%E5%AE%9E%E6%97%B6%E5%90%8C%E6%AD%A5-0FA968?style=flat-square" alt="零模型入库" />
-  <img src="https://img.shields.io/badge/%E5%A4%9A%E8%AF%AD%E8%A8%80-%E4%B8%AD_%7C_%E6%97%A5_%7C_%ED%95%9C_%7C_EN-6366F1?style=flat-square" alt="日中韩英四语" />
-  <img src="https://img.shields.io/badge/License-MIT-334155?style=flat-square" alt="MIT License" />
-</p>
+**[打开工作台](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)**　·　[直接进入配役](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[反馈问题](https://github.com/KivotosRigStudio/web/issues)
 
-<p>
-  <strong>👉 <a href="https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/">立即在浏览器中在线体验（Hugging Face Spaces）</a></strong>
-</p>
-
-<br />
-
-<img src="docs/media/hero-light.png" alt="Kivotos Rig Studio — 极简 SCHALE 亮色工作台" width="960" />
+[![网页版工作台的角色预览、动作面板与时间轴](docs/media/hero-light.png)](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)
 
 </div>
 
----
+## 做第一张循环动图
 
-## ✨ 核心特性
+1. **选人和动作。** 角色 A 决定谁出镜，动作 B 决定借用谁的动作。可以先选一位平时不弹琴的学生，再借用乐队爱理的键盘演奏动作。
+2. **暂停比较。** 按空格暂停，保持 B 不变，只切换 A，观察同一个姿势。想用第三位学生的光环，在调整面板里选择借用 C。
+3. **检查构图。** 左键拖动旋转，右键拖动平移，滚轮缩放。拖动时间轴，看看手、道具和光环有没有超出画面。
+4. **导出。** 打开导出面板，裁成 3 秒，选正方形画幅和透明背景。短循环选 GIF，逐帧后期选 PNG 序列，视频可选 WebM 或 MP4。
 
-**换人** 支持在 3D 剧情中换角色、开关布景、互换结算席位，以及组合最多四个动作。 [↗](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)
+按 `?` 打开图解，按 `/` 搜索，按 `←` 或 `→` 逐帧查看。
 
-- **零模型入库 · Wiki 与 SchaleDB 自动同步（仓库内 0 个 `.glb`）** — 启动时实时拉取 [`bluearchive.wiki`](https://bluearchive.wiki/wiki/Models) 最新 145 角色 / 289 模型清单，按需从 jsDelivr CDN 流式加载并缓存到浏览器 IndexedDB LRU。当 Wiki 新增角色或换装时，前端自动按需请求 SchaleDB 补全四语译名、学院归类与透明立绘（同时内置每周定时 GitHub Actions 快照同步工作流）。
-- **极简「先选目标、整卡单击」与统一头部比例透明立绘卡** — 在左侧顶部选中 **`角色 A`** 或 **`动作 B`** 后单击整卡即可切换；全部 289 张卡片采用统一头身比例的无裁边透明半身立绘。支持按 `/` 多语搜索、**全 145 学生官方学院筛选**、服装/带道具筛选与**最近选择**栏。
-- **双骨架世界空间增量换骨引擎 + 异常防炸保护** — **让任意角色 A 流畅演绎任意角色 B 的动作**。支持绑定姿态归一化世界空间四元数重定向、原生 `CUBICSPLINE` 曲线、坦克炮塔嵌套、载具/战术支援学生跨角色自动接地对齐、面具角色眼部轨道防崩保护、自动隐藏折叠 `switch` 变形体与跨角色连线武器（根治妃咲、武装艾米等跨角色破面穿刺），以及 `Mouth_XXX` 嘴型同百位组降级。
-- **二次元柔光着色、渐进式绑骨实验室与发裙弹簧物理** — 内置原版 **无光照**、定制 Half-Lambert **柔光**（保持光环、眼眸、口型与烘焙描边纯净明亮）及 **线框** 模式，搭配 25% 平滑描边；高频开关置顶呈现，**7 部位混合**、**自定义骨骼映射 + 3D 骨架**、**物理微调**与 **3D Gizmo** 按需展开。
-- **光环互换、三方武器矩阵、内置道具与咖啡厅家具交互** — 一键切换 **光环来源（角色 A / 动作 B / 借用 C / 隐藏）** 并支持位置/旋转/缩放微调，头部相对对齐完整保留光环旋转/拖尾动画（含高台载具与多网格光环）；自动拆解 Wiki 内 **217 个自带道具/乐器/桌椅/载具的模型**逐部件控显隐；支持 **A / B / C 三方武器切换**及直接拖放 **咖啡厅互动家具包**（`.glb` / `.zip` + `pack.json`）。
-- **16 套官方 2–4 人合体战斗结算 + 一键任意换人** — 内置全部 16 套官方合体胜利编队（及虎丸双人坦克、女仆双子 EX、放课后甜点部 4 人乐队），保留精准站位与 `开始 → 结束` 无缝连播，**任意槽位均可一键替换为 289 名学生中的任意一位**。
-- **确定性逐帧导出 · 默认原始精度透明 GIF** — 默认 `1:1` 正方形取景框自动包住角色、无黑框光环、长武器与道具；默认 **原始精度（1:1 原生 DPR 像素）**，由 Web Worker 离线运行 `gifenc` 编码，另支持 **PNG 序列 ZIP、WebM 和 MP4**，可选 15、24、30 或 60 FPS。选择 60 FPS 时，GIF 以 50 FPS 导出以保持片段时长，其余三种格式以 60 FPS 导出。
-- **EX技能动画** · 在「角色」里选好「动作 B」，切到「EX技能动画」即可用当前演员播放该来源的技能。预览居中显示完整演出，导出默认采用原演出的 16:9 画幅。已收录日服 284 条学生及衣装记录。开启「连播 EX 特写与技能」后，特写与对应的施放动作共用时间轴，换人、裁剪和导出都会保留切镜。291 段特写按需加载日服镜头、光照、布景和特效。每段原身演出都有对应的实机同帧对照。
-- **提起学生与咖啡厅搭档** — 单人预览点手形按钮，选动作后拖动学生，松手落地，Esc 取消。咖啡厅勾选「只看多人家具」，选择动作后可分别指定搭档。
-- **图解指南与手机布局** — 按 `?` 打开 13 步指南。手机竖屏时面板与预览上下分区，横屏时面板停靠侧边。可以边调参数边拖动时间轴，点面板收起按钮即可放大预览。支持明暗主题，按浏览器语言自动选择简体中文、日语、韩语或英语。
+## 还可以试试
 
----
+- **EX 演出** · 选好动作 B，在 EX 面板用当前演员播放特写。接上对应的战斗动作后，可以在同一条时间轴上裁剪两段演出。
+- **配役和联合结算** · [打开配役](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)，替换剧情角色或开关布景。载入多人胜利动作后，可以保留站位，逐个更换演员。
+- **咖啡厅** · 选一件互动家具，给每个位置分配角色。也可以把本地 GLB 或 ZIP 家具包拖进视口。
 
-## 🎬 实机效果展示
+<details>
+<summary>展开查看换人、联合结算和透明 GIF 实例</summary>
 
 <table>
   <tr>
@@ -82,7 +60,25 @@
   <sub><strong>网页实机导出的透明背景 GIF</strong> · 阿露 &amp; 睦月双人胜利结算（25% 精细日系描边、光环无黑框、零杂边）</sub>
 </div>
 
----
+</details>
+
+## 本地运行
+
+在线使用需要支持 WebGL 2 的浏览器。模型按需加载，首次预览需要联网。本地开发建议使用 Node.js 22.13 及以上版本和 npm。
+
+```sh
+git clone https://github.com/KivotosRigStudio/web.git
+cd web
+npm ci
+npm run dev
+```
+
+打开 Vite 输出的地址。运行 `npm test` 执行测试，运行 `npm run build` 构建生产版本。依赖外部素材的用例可能跳过。
+
+[EX](docs/jp-ex-development.md) · [Café](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [Furniture packs](tools/README-furniture-extract.md)
+
+<details>
+<summary>开发资料与静态部署</summary>
 
 ## 🧠 系统架构
 
@@ -117,40 +113,6 @@ flowchart LR
     PROPS --> LOOK
 ```
 
----
-
-## 🚀 快速开始
-
-**环境要求：** Node.js `>= 20` 与 npm。
-
-```bash
-npm install
-npm run dev
-```
-
-浏览器打开 **`http://localhost:5173`** 即可使用，无需手动下载任何 `.glb` 模型文件。
-
-> **生产构建与本地预览：**
-> ```bash
-> npm run build
-> npm run preview
-> ```
-
-运行 `npm test` 可离线测试，`npm run test:coverage` 可查看 V8 覆盖率。缺少外部素材时，测试会标明跳过的日服演出和原模布料用例。将 `JP_EX_FIXTURE_BASE` 设为发布的资源地址，或用 `JP_EX_FIXTURE_DIR` 指定本地资源目录，即可运行日服集成测试。[测试资源与素材制作工具](docs/jp-ex-development.md)
-
----
-
-## 🎮 使用流程与快捷操作
-
-1. **秒速选角与换骨** — 在左侧 **「角色」** 顶部选择 **`角色 A`** 或 **`动作 B`**，按 `/` 多语搜索或通过 **学院下拉框 / 服装胶囊** 筛选，随后直接单击整张角色卡片完成赋值；顶栏中央可一键 `⇄` 互换 A/B 或点 `+` 扩充至 4 人同屏。
-2. **换武器、换光环与互动家具** — 在 **「道具」** 中浏览 217 套自带乐器/载具/桌椅互动，在右侧 **「调整」** 中分别切换 **武器来源**、**光环来源（角色 A / 动作 B / 借用 C / 隐藏 + 位置角度缩放微调）** 与内置部件开关，或直接将本地 `.glb` / `.zip` 咖啡厅互动家具包拖进 3D 视口。
-3. **双人/多人合体结算** — 在 **「联合」** 中一键载入内置组合或 16 套官方合体胜利编队，并可自由将任意槽位替换为其他角色。
-4. **原始精度透明 GIF 导出** — 点击顶栏 **「导出 GIF」** 自动开启并贴合 `1:1` 原始精度取景框，在底部时间轴拖动实心裁剪手柄（或点「裁成 3 秒」）即可高速输出透明表情包 GIF。
-
-**快捷键与视口操作：** `/` 聚焦搜索 · `空格` 播放/暂停 · `←` / `→` 逐帧步进 · `左键拖动` 环绕旋转 · `右键拖动` 平移 · `滚轮` 缩放 · 展开 **调整 → 场景槽位与挂载道具** 可启用 3D 移动/旋转/缩放 Gizmo。
-
----
-
 ## 🪑 咖啡厅互动家具包接入
 
 Wiki 模型内自带的 **217 套道具/乐器/载具** 开箱即用；若需导入从游戏 AssetBundle 解包提取的独立咖啡厅互动家具（例如使用 [`ZM-Kimu/Blue-Archive-Asset-Downloader`](https://github.com/ZM-Kimu/Blue-Archive-Asset-Downloader) 或 AssetStudio），可直接将家具 `.glb`、多文件或 `.zip` 互动包拖入 3D 视口或 **道具 → 导入本地家具包 / 借用道具**。
@@ -160,6 +122,8 @@ Wiki 模型内自带的 **217 套道具/乐器/载具** 开箱即用；若需导
 ---
 
 ## ☁️ Hugging Face Spaces 与静态部署
+
+若要发布到自己的 Space，请先把[发布脚本](scripts/publish-space.py)的 `REPO` 改为你有权限维护的目标。
 
 在项目根目录运行 `npm run build:published`。登录 Hugging Face 后，运行 `python scripts/publish-space.py dist` 将工作台、使用图解和导出工具发布到静态 Space。
 
@@ -194,7 +158,11 @@ kivotos-rig-studio/
 
 </details>
 
----
+</details>
+
+## 参与开发
+
+欢迎[提交 Issue](https://github.com/KivotosRigStudio/web/issues/new) 或 [PR](https://github.com/KivotosRigStudio/web/pulls)。请附上浏览器、设备、角色 A、动作 B、动作名及出错时间点。导出问题还请写明格式、画幅和帧率。PR 请说明验证方法。请勿上传游戏资源包或含个人信息的日志。
 
 ## 🙏 致谢与免责声明
 
