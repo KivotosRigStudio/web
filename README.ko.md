@@ -8,9 +8,9 @@
 
 브라우저에서 블루 아카이브 학생의 모션을 바꾸고 카메라를 조절해 투명 GIF를 만들어 보세요.
 
-**[스튜디오 열기](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)**　·　[배역 바꾸기](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[오류 제보](https://github.com/KivotosRigStudio/web/issues)
+**[스튜디오 열기](https://kivotosrigstudio.github.io/web/)**　·　[배역 바꾸기](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[오류 제보](https://github.com/KivotosRigStudio/web/issues)
 
-[![캐릭터 미리 보기와 모션 선택 패널 및 타임라인](docs/media/hero-light.png)](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)
+[![캐릭터 미리 보기와 모션 선택 패널 및 타임라인](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
 
 </div>
 
@@ -26,7 +26,7 @@
 ## 다른 장면도 만들어 보기
 
 - **EX 스킬** · 현재 학생으로 B의 컷인을 재생하고 전투 모션까지 이어서 편집할 수 있습니다.
-- **배역과 합동 승리** · [배역 탭](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)에서 스토리 출연자와 배경을 바꿉니다. 합동 승리 연출에서는 위치를 유지하며 한 명씩 교체할 수 있습니다.
+- **배역과 합동 승리** · [배역 탭](https://kivotosrigstudio.github.io/web/?library=recast)에서 스토리 출연자와 배경을 바꿉니다. 합동 승리 연출에서는 위치를 유지하며 한 명씩 교체할 수 있습니다.
 - **카페** · 가구를 선택하고 각 자리에 학생을 배정합니다. 로컬 GLB나 ZIP 파일도 불러올 수 있습니다.
 
 <details>
@@ -80,12 +80,11 @@ Vite가 출력한 주소를 여세요. 테스트는 `npm test`, 빌드는 `npm r
 <details>
 <summary>개발 자료와 배포</summary>
 
-## 🪑 카페 가구 팩 & ☁️ Hugging Face Spaces 배포
+## GitHub Pages
 
-- **가구 팩 규격:** [tools/README-furniture-extract.md](tools/README-furniture-extract.md)
-자신의 Space에 배포하려면 먼저 [배포 스크립트](scripts/publish-space.py)의 `REPO`를 본인 소유의 Space로 변경하세요.
+main에 푸시하면 [워크플로](.github/workflows/pages.yml)가 [스튜디오](https://kivotosrigstudio.github.io/web/)를 자동으로 배포합니다. 직접 배포하려면 [리소스 설정](docs/jp-ex-development.md)을 확인하세요.
 
-- `npm run build:published`로 빌드한 다음 Hugging Face에 로그인하고 `python scripts/publish-space.py dist`를 실행해 배포합니다. 정적 사이트에서 공식 16종 `.joint.br` 합동 승리를 사용하려면 **「합동 → 오프라인 파일 / 프록시」** 에 파일을 드롭하거나 동봉된 [deploy/cloudflare-worker.js](deploy/cloudflare-worker.js) URL을 입력하세요.
+합동 승리 연출의 `.joint.br` 파일은 ‘합동 → 오프라인 파일 / 프록시’에서 열거나 [프록시](deploy/cloudflare-worker.js)를 통해 불러올 수 있습니다.
 
 </details>
 

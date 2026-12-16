@@ -2,7 +2,7 @@ import { localized, type Localized } from '../i18n/types'
 import type { School } from '../i18n/schools'
 
 // Each content-addressed GLB keeps the NPC's own animations and can drive a student rig.
-const storyAssets = import.meta.env?.VITE_STORY_ACTOR_BASE || 'https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-data/resolve/story-actors/story-actors/'
+const storyAssets = import.meta.env?.VITE_STORY_ACTOR_BASE || './story-actors/'
 export const keiPrototypeRig = storyAssets + 'KeiPrototype-rigged-face.glb'
 
 function character(file: string, icon: string, school: School, names: Localized, version: string, aliases = '') {

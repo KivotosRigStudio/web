@@ -43,9 +43,13 @@ async function isComplete(folder, actor, take) {
   }
 }
 
-// Keep the shared donor assets across page restarts. A Hub token, when supplied,
-// is passed only to the Hugging Face resolver, never to the page or its logs.
+// Only send the optional token to the configured resolver.
 const token = process.env.HF_TOKEN_PATH ? (await readFile(process.env.HF_TOKEN_PATH, 'utf8')).trim() : ''
+const resolver = token ? new URL(process.env.STUDIO_RESOLVER_BASE) : null
+if (resolver && (resolver.protocol !== 'https:' || !resolver.pathname.endsWith('/'))) {
+  throw new Error('STUDIO_RESOLVER_BASE must be an HTTPS directory URL')
+}
+const isResolver = (target) => resolver && target.origin === resolver.origin && target.pathname.startsWith(resolver.pathname)
 const donorAssets = new Map()
 async function serveAsset(route) {
   const request = route.request()
@@ -53,7 +57,7 @@ async function serveAsset(route) {
   const remote = new URL(href)
   if (remote.origin === url.origin || request.method() !== 'GET') return route.continue()
   const pathname = remote.pathname
-  const hub = remote.hostname === 'huggingface.co' && pathname.startsWith('/datasets/8Cx4SQBvJJYvLt/kivotos-studio-data/resolve/')
+  const hub = isResolver(remote)
   const shared = /\/(?:ex-camera|jp-ex)\//.test(pathname)
   const key = createHash('sha256').update(href).digest('hex')
   const dataFile = cacheDir && join(cacheDir, key + '.asset')
@@ -122,7 +126,7 @@ async function openStudio() {
   page.on('pageerror', (error) => console.error('PAGE ERROR', error.message))
   try {
     if (cacheDir) await page.route(/^https?:\/\//, serveAsset)
-    else if (token) await page.route(/^https:\/\/huggingface\.co\/datasets\/8Cx4SQBvJJYvLt\/kivotos-studio-data\/resolve\//, serveAsset)
+    else if (token) await page.route(isResolver, serveAsset)
     await page.route('**/src/store/exportSession.ts*', async (route) => {
       const response = await route.fetch()
       const source = await response.text()

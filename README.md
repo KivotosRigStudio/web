@@ -8,9 +8,9 @@
 
 Give one Blue Archive student another’s moves, frame the shot and export a transparent GIF in your browser.
 
-**[Open studio](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)**　·　[Try the casting desk](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[Report a bug](https://github.com/KivotosRigStudio/web/issues)
+**[Open studio](https://kivotosrigstudio.github.io/web/)**　·　[Try the casting desk](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[Report a bug](https://github.com/KivotosRigStudio/web/issues)
 
-[![Web studio with a character preview, motion controls and timeline](docs/media/hero-light.png)](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)
+[![Web studio with a character preview, motion controls and timeline](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
 
 </div>
 
@@ -26,7 +26,7 @@ Press `?` for the illustrated guide, `/` to search and `←` or `→` to step th
 ## More scenes to try
 
 - **EX skills** · Choose Motion B and play the cut-in on your current actor. Link it to the matching battle action to trim both on one timeline.
-- **Casting** · [Open a story scene](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast), change a role and toggle the background. For a group victory, replace one slot at a time to keep the formation.
+- **Casting** · [Open a story scene](https://kivotosrigstudio.github.io/web/?library=recast), change a role and toggle the background. For a group victory, replace one slot at a time to keep the formation.
 - **Café** · Choose a piece of furniture and assign its partners. You can also drag a local GLB or ZIP pack into the viewport.
 
 <details>
@@ -121,16 +121,11 @@ See **[tools/README-furniture-extract.md](tools/README-furniture-extract.md)** f
 
 ---
 
-## ☁️ Hugging Face Spaces & Static Deployment
+## GitHub Pages
 
-The Japanese café catalog uses separately generated assets. See [café asset generation](docs/cafe-development.md).
+[Open the studio](https://kivotosrigstudio.github.io/web/). Each push to main runs the [Pages workflow](.github/workflows/pages.yml). See [asset configuration](docs/jp-ex-development.md) for the five public directories required by EX, story and café scenes.
 
-For your own Space, set `REPO` in [the publishing script](scripts/publish-space.py) to a Space you control before uploading.
-
-Run `npm run build:published`. With `huggingface_hub` installed and signed in, run `python scripts/publish-space.py dist` to publish the app, guides and export tools to the static Space.
-
-- All 289 Wiki models, 217 embedded prop setups, and 3 Wiki-native duo/band combos stream directly via CORS on Hugging Face Spaces with zero backend.
-- For the 16 official `.joint.br` victory packs on static hosting, open **Joint → Offline Files / Proxy** to drop local `.joint.br` files or paste the URL of your deployed **[deploy/cloudflare-worker.js](deploy/cloudflare-worker.js)** (local `vite dev` / `vite preview` proxies `/api/joint/*` automatically).
+For joint victory packs on static hosting, use **Joint → Offline Files / Proxy** to load a local `.joint.br` file or configure the [optional proxy](deploy/cloudflare-worker.js).
 
 ---
 

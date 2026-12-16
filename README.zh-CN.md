@@ -8,9 +8,9 @@
 
 在浏览器里让《蔚蓝档案》的一位学生演另一位的动作，调好镜头，导出透明动图。
 
-**[打开工作台](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)**　·　[直接进入配役](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[反馈问题](https://github.com/KivotosRigStudio/web/issues)
+**[打开工作台](https://kivotosrigstudio.github.io/web/)**　·　[直接进入配役](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[反馈问题](https://github.com/KivotosRigStudio/web/issues)
 
-[![网页版工作台的角色预览、动作面板与时间轴](docs/media/hero-light.png)](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)
+[![网页版工作台的角色预览、动作面板与时间轴](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
 
 </div>
 
@@ -26,7 +26,7 @@
 ## 还可以试试
 
 - **EX 演出** · 选好动作 B，在 EX 面板用当前演员播放特写。接上对应的战斗动作后，可以在同一条时间轴上裁剪两段演出。
-- **配役和联合结算** · [打开配役](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)，替换剧情角色或开关布景。载入多人胜利动作后，可以保留站位，逐个更换演员。
+- **配役和联合结算** · [打开配役](https://kivotosrigstudio.github.io/web/?library=recast)，替换剧情角色或开关布景。载入多人胜利动作后，可以保留站位，逐个更换演员。
 - **咖啡厅** · 选一件互动家具，给每个位置分配角色。也可以把本地 GLB 或 ZIP 家具包拖进视口。
 
 <details>
@@ -121,14 +121,11 @@ Wiki 模型内自带的 **217 套道具/乐器/载具** 开箱即用；若需导
 
 ---
 
-## ☁️ Hugging Face Spaces 与静态部署
+## GitHub Pages
 
-若要发布到自己的 Space，请先把[发布脚本](scripts/publish-space.py)的 `REPO` 改为你有权限维护的目标。
+[打开网页版](https://kivotosrigstudio.github.io/web/)。推送到 main 后，[部署工作流](.github/workflows/pages.yml)会自动构建并发布静态站。自行部署时请按[资源配置说明](docs/jp-ex-development.md)填写 EX、剧情和咖啡厅所需的五个公开目录。
 
-在项目根目录运行 `npm run build:published`。登录 Hugging Face 后，运行 `python scripts/publish-space.py dist` 将工作台、使用图解和导出工具发布到静态 Space。
-
-- 全部 289 个 Wiki 学生模型、217 套内置道具以及 3 套内置多人组合在 Hugging Face Spaces 上均开箱即用，无需后端。
-- 若需在纯静态站点使用 16 套官方 `.joint.br` 合体胜利包，可在 **「联合 → 离线文件 / 代理」** 中拖入本地文件，或部署自带的 **[deploy/cloudflare-worker.js](deploy/cloudflare-worker.js)** 并填入代理地址（本地 `vite dev` / `vite preview` 已内置 `/api/joint/*` 代理）。
+若联合胜利动作无法直接加载，可在 **联合 → 离线文件 / 代理** 中拖入本地 `.joint.br` 文件，或配置[可选代理](deploy/cloudflare-worker.js)。
 
 ---
 

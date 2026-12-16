@@ -8,9 +8,9 @@
 
 ブラウザで『ブルーアーカイブ』の生徒のモーションを入れ替え、カメラを調整して透過 GIF を作れます。
 
-**[スタジオを開く](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)**　·　[配役を試す](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[不具合を報告](https://github.com/KivotosRigStudio/web/issues)
+**[スタジオを開く](https://kivotosrigstudio.github.io/web/)**　·　[配役を試す](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[不具合を報告](https://github.com/KivotosRigStudio/web/issues)
 
-[![モデルのプレビューとモーション選択、タイムライン](docs/media/hero-light.png)](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html)
+[![モデルのプレビューとモーション選択、タイムライン](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
 
 </div>
 
@@ -26,7 +26,7 @@
 ## ほかのシーンを試す
 
 - **EX スキル** · B のカットインを現在の生徒で再生し、対応する戦闘モーションとつなげて編集できます。
-- **配役と合同勝利** · [配役を開く](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/kivotos-rig-studio/index.html?library=recast)と、ストーリーの出演者や背景を変えられます。合同勝利では立ち位置を保ったまま一人ずつ交代できます。
+- **配役と合同勝利** · [配役を開く](https://kivotosrigstudio.github.io/web/?library=recast)と、ストーリーの出演者や背景を変えられます。合同勝利では立ち位置を保ったまま一人ずつ交代できます。
 - **カフェ** · 家具を選び、各席に生徒を割り当てます。手元の GLB や ZIP も読み込めます。
 
 <details>
@@ -80,12 +80,11 @@ Vite が表示する URL を開きます。テストは `npm test`、ビルド�
 <details>
 <summary>開発資料とデプロイ</summary>
 
-## 🪑 カフェ家具パック & ☁️ Hugging Face Spaces デプロイ
+## GitHub Pages
 
-- **家具パック仕様:** [tools/README-furniture-extract.md](tools/README-furniture-extract.md)
-自分の Space に公開する場合は、[公開スクリプト](scripts/publish-space.py) の `REPO` を自分の公開先に変更してください。
+[スタジオ](https://kivotosrigstudio.github.io/web/)は main へのプッシュで[自動公開](.github/workflows/pages.yml)されます。自分で公開する場合は[素材の設定](docs/jp-ex-development.md)をご覧ください。
 
-- `npm run build:published` でビルドし、Hugging Face にログインして `python scripts/publish-space.py dist` を実行すると公開できます。静的公開環境で公式 16 種の `.joint.br` 合同勝利を使う場合は、**「合同 → オフラインファイル / プロキシ」** からファイルドロップまたは同梱の [deploy/cloudflare-worker.js](deploy/cloudflare-worker.js) の URL を設定してください。
+合同勝利の `.joint.br` は「合同 → オフラインファイル / プロキシ」から読み込めます。[プロキシ](deploy/cloudflare-worker.js)も利用できます。
 
 </details>
 

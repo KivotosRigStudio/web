@@ -1,10 +1,14 @@
 # JP EX test fixtures and asset tools
 
-## Website and public storage
+## Static site and public assets
 
-[The public Hugging Face Space](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/) serves the studio. The browser downloads EX motion packs from `jp-ex/`, character models from `jp-actors/`, and camera, lighting and effect assets from `ex-camera/` in the [public Hugging Face dataset](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-data). Visitors can load these files anonymously.
+[Open the studio](https://kivotosrigstudio.github.io/web/). The browser loads EX motion packs from `jp-ex/`, actors from `jp-actors/` and lighting and camera files from `ex-camera/`. The asset host must allow cross-origin reads from the site.
 
-The release build reads `VITE_JP_ASSET_BASE` from `.env.published`. To pin an EX release, set the variable to the dataset’s `resolve/<tag-or-commit>/` URL before running `npm run build:published`.
+For local builds, copy `.env.published` to `.env.published.local`. Fill in the five public base URLs with trailing slashes. Use `npm run dev -- --mode published` for a preview. Never include credentials in Vite variables. The URLs are visible in the browser.
+
+[Pages](../.github/workflows/pages.yml) builds the main branch using the repository variable `STUDIO_ASSETS_B64`. Its value is the Base64 encoding of that UTF-8 environment file. A fork must supply its own variable and choose GitHub Actions as its Pages source.
+
+For batch captures using `HF_TOKEN_PATH`, set `STUDIO_RESOLVER_BASE` to the trusted HTTPS resolver directory. The optional separate upload script reads its target from `STUDIO_SPACE_REPO`.
 
 ## Run the tests
 
