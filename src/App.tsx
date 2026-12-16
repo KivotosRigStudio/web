@@ -1,0 +1,135 @@
+import { useEffect } from 'react'
+import { GuideModal } from './components/GuideModal'
+import { ExportModal } from './components/ExportModal'
+import { TopBar } from './components/TopBar'
+import { Viewport3D } from './components/Viewport3D'
+import { LeftDrawer } from './components/LeftDrawer'
+import { RightInspector } from './components/RightInspector'
+import { TimelineDock } from './components/TimelineDock'
+import { useStudioStore } from './store/useStudioStore'
+import { loadWikiCatalog } from './services/wikiCatalog'
+import { jpActorURL } from './services/jpActors'
+import { preloadModel } from './services/modelCache'
+import { firstExShot, loadExShot } from './engine/ExCamera'
+import { jpStudent } from './engine/jpRoster'
+import { hasExLayers, loadExLayers } from './engine/ExEffects'
+
+export function App() {
+  const theme = useStudioStore((s) => s.theme),
+    lang = useStudioStore((s) => s.language),
+    ui = useStudioStore((s) => s.ui)
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.dataset.theme = theme
+  }, [theme, lang])
+  useEffect(() => {
+    let live = true
+    const query = new URLSearchParams(window.location.search)
+    const motion = query.get('ex')
+    const actor = query.get('actor') || motion
+    const preset = motion && firstExShot(motion)
+    const state = useStudioStore.getState()
+    const jp = jpStudent(query.get('jp') ?? undefined)
+    const controller = new AbortController()
+    let stopWatching: (() => void) | undefined
+    if (query.get('library') === 'recast') state.updateUI({ left: 'recast', leftOpen: true })
+    if (query.has('recast')) {
+      state.updateUI({ left: 'recast' })
+      const slot = state.slots[0]
+      state.updateSlot(slot.id, { jpStartup: 'loading' })
+      void import('./services/recast').then(({ openRecast }) => openRecast(query, controller.signal))
+        .catch(() => {
+          if (!controller.signal.aborted && useStudioStore.getState().slots[0]?.jpStartup === 'loading')
+            state.updateSlot(slot.id, { jpStartup: 'failed' })
+        })
+    } else if (jp) {
+      const slot = state.slots[0]
+      const requested = (actor ?? jp.studio).normalize('NFKC')
+      const cast = state.models.find((m) => m.id.normalize('NFKC') === requested)?.id ?? slot.actor
+      state.updateSlot(slot.id, { actor: cast, motion: jp.studio, jpStartup: 'loading' })
+      state.updateUI({ left: 'jpLibrary' })
+      for (const url of new Set([jpActorURL(cast, jp.id), jpActorURL(jp.studio, jp.id)])) {
+        if (url) void preloadModel(url)
+      }
+      stopWatching = useStudioStore.subscribe((s) => {
+        const current = s.slots.find(item => item.id === slot.id)
+        if (current?.jpStartup === 'loading' && s.activeId === slot.id) return
+        stopWatching?.()
+        if (!current?.jpEx) controller.abort()
+        if (current?.jpStartup === 'loading') state.updateSlot(slot.id, { jpStartup: undefined })
+      })
+      const clip = query.get('clip')?.toLowerCase()
+      const sequence = query.get('sequence')?.toLowerCase()
+      const cut = jp.cutins.find((phase) => {
+        const source = phase.source.toLowerCase()
+        return phase.shot && (!clip || source === clip || source.endsWith(`_${clip}_cutin`))
+      })
+      const battle = sequence ? jp.battles.find((phase) => {
+        const source = phase.source.toLowerCase()
+        return source === sequence || source.endsWith(`_${sequence}`)
+      }) : undefined
+      void (cut && (!sequence || battle)
+        ? import('./services/jpEx').then(({ selectJpEx }) =>
+          selectJpEx(slot.id, jp, cut, controller.signal, battle))
+        : Promise.reject(new Error('jpExLoadFailed')))
+        .catch(() => {
+          if (!controller.signal.aborted) state.updateSlot(slot.id, { jpStartup: 'failed' })
+        })
+    } else if (motion && actor && preset && state.models.some((model) => model.id === actor)) {
+      const slot = state.slots[0]
+      state.updateSlot(slot.id, {
+        actor,
+        motion,
+        clip: preset.clip,
+        weapon: { ...slot.weapon, source: 'motionB' },
+      })
+      state.setExport({ aspect: '16:9' })
+      const current = () => {
+        const selected = useStudioStore.getState().slots.find((s) => s.id === slot.id)
+        return live && selected?.motion === motion && selected.clip === preset.clip
+      }
+      void loadExShot(preset.shot)
+        .then(async () => {
+          if (!current()) return
+          const sequence = query.get('sequence')
+          const battle = sequence && /^(?:skill|Exs(?:_?\d+)?)$/.test(sequence) ? sequence : undefined
+          state.updateSlot(slot.id, { exCamera: preset.shot.id, ...(battle && { exBattle: battle }) })
+          if (hasExLayers(preset.shot.id)) {
+            await loadExLayers(preset.shot.id)
+            if (
+              current() &&
+              useStudioStore.getState().slots.find((s) => s.id === slot.id)?.exCamera === preset.shot.id
+            )
+              state.updateSlot(slot.id, { exEffects: preset.shot.id })
+          }
+        })
+        .catch(() => {
+          /* The clip picker offers a retry if a package fails to load. */
+        })
+    }
+    const breakpoint = window.matchMedia('(max-width: 900px)')
+    const onBreakpoint = () =>
+      useStudioStore.getState().updateUI({ leftOpen: !breakpoint.matches, rightOpen: !breakpoint.matches })
+    breakpoint.addEventListener('change', onBreakpoint)
+    void loadWikiCatalog().then(({ models, status }) => {
+      if (live) useStudioStore.getState().setCatalog(models, status)
+    })
+    return () => {
+      stopWatching?.()
+      controller.abort()
+      live = false
+      breakpoint.removeEventListener('change', onBreakpoint)
+    }
+  }, [])
+  return (
+    <main className="workspace" data-left={ui.leftOpen} data-right={ui.rightOpen}>
+      <Viewport3D />
+      <TopBar />
+      <LeftDrawer />
+      <RightInspector />
+      <TimelineDock />
+      <ExportModal />
+      <GuideModal />
+    </main>
+  )
+}

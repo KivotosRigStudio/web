@@ -1,0 +1,42 @@
+import { localized as l } from './types'
+
+export const exportMessages = {
+  originalResolution: l('原始精度', '原寸', '원본 해상도', 'Original'),
+  viewfinder: l('保留取景框', 'フレームを常時表示', '프레임 항상 표시', 'Keep viewfinder visible'),
+  exFrameLocked: l('使用 EX 演出镜头', 'EX 演出カメラを使用中', 'EX 연출 카메라 사용 중', 'Using EX cut-in camera'),
+  fitCrop: l('适配取景框', 'フレームに収める', '프레임에 맞추기', 'Fit to Crop Frame'),
+  sticker: l('透明贴纸', '透明ステッカー', '투명 스티커', 'Transparent sticker'),
+  palette: l('GIF 调色板', 'GIF パレット', 'GIF 팔레트', 'GIF palette'),
+  fast: l('快速 · 128 色', '高速 · 128 色', '빠르게 · 128색', 'Fast · 128 colors'),
+  balanced: l('均衡 · 256 色', '標準 · 256 色', '균형 · 256색', 'Balanced · 256 colors'),
+  crisp: l('逐帧 · 256 色', 'フレーム別 · 256 色', '프레임별 · 256색', 'Per frame · 256 colors'),
+  clipTrim: l('片段裁剪', 'クリップ範囲', '클립 구간', 'Clip trim'),
+  resetTrim: l('重置范围', '範囲をリセット', '구간 초기화', 'Reset trim'),
+  trim3s: l('裁成 3 秒', '3秒に短縮', '3초로 자르기', 'Trim 3s'),
+  trim3sTip: l(
+    '从入点开始，按当前播放速度截取 3 秒。',
+    '現在の再生速度で開始位置から3秒間を切り出します。',
+    '현재 재생 속도로 시작점부터 3초를 잘라냅니다.',
+    'Keep 3 seconds from the in point at the current playback speed.',
+  ),
+  duration: l('输出时长', '出力時間', '출력 길이', 'Output duration'),
+  finalizing: l('正在生成文件', 'ファイルを作成中', '파일 생성 중', 'Finishing file'),
+  stageUnavailable: l(
+    '请等待所有角色与道具载入，并选择有时长的动作。',
+    'すべてのモデルを読み込み、長さのあるクリップを選択してください。',
+    '모든 모델이 로드되면 길이가 있는 클립을 선택하세요.',
+    'Load all cast and props and select a clip with a duration.',
+  ),
+  webmUnavailable: l(
+    '此浏览器无法录制完整的 WebM 序列。请使用 GIF 或 PNG ZIP。',
+    'このブラウザーでは全フレームを WebM に記録できません。GIF または連番 PNG をお使いください。',
+    '이 브라우저에서는 모든 프레임을 WebM으로 녹화할 수 없습니다. GIF 또는 PNG ZIP을 사용하세요.',
+    'This browser could not record every WebM frame. Use GIF or PNG ZIP.',
+  ),
+  downloadGif: l('下载 GIF', 'GIF をダウンロード', 'GIF 다운로드', 'Download GIF'),
+  downloadZip: l('下载 PNG ZIP', '連番 PNG をダウンロード', 'PNG ZIP 다운로드', 'Download PNG ZIP'),
+  downloadMp4: l('下载 MP4', 'MP4 をダウンロード', 'MP4 다운로드', 'Download MP4'),
+  exportMp4: l('导出 H.264 视频，透明区域使用所选底色', 'H.264 動画を書き出す（透明部分は選択した背景色）', 'H.264 동영상 내보내기 (투명 영역은 선택한 배경색)', 'Export H.264 video using the selected matte color for transparency'),
+  mp4Unavailable: l('此浏览器无法按所选尺寸编码 H.264。', '選択したサイズで H.264 をエンコードできません。', '선택한 크기로 H.264 인코딩을 지원하지 않습니다.', 'H.264 encoding is unavailable at this size in this browser.'),
+  downloadWebm: l('下载 WebM', 'WebM をダウンロード', 'WebM 다운로드', 'Download WebM'),
+}

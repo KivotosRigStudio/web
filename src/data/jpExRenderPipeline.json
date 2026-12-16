@@ -1,0 +1,32 @@
+{
+  "finalBloom": {
+    "shader": "Hidden/MXFinalBloom",
+    "enabled": true,
+    "intensity": 1.7000000476837158,
+    "threshold": 1.0,
+    "softKnee": 0.0,
+    "clamp": 65472.0,
+    "diffusion": 7,
+    "anamorphicRatio": 0.0,
+    "color": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "pipeline": "URPAsset",
+  "colorSpace": "Linear",
+  "quality": "MXMedium",
+  "renderer": "StandardRenderer",
+  "mainShadowSize": 2048,
+  "additionalLightLimit": 4,
+  "additionalLightShadows": false,
+  "shadowDistance": 75.0,
+  "shadowCascades": 1,
+  "linearLightIntensity": true,
+  "colorGradingLutSize": 32,
+  "colorGradingMode": "LowDynamicRange",
+  "shadowDepthBias": 0.25,
+  "shadowNormalBias": 0.18000000715255737,
+  "softShadowQuality": 2
+}

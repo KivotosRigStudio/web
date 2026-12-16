@@ -1,0 +1,10 @@
+{
+  "halo-10122-jp-10122-0": {
+    "FX_CH0069_Halo/trail1": 0.005,
+    "FX_CH0069_Halo/trail2": 0.005
+  },
+  "halo-10122-jp-10122-1": {
+    "FX_CH0069_Halo/trail1": 0,
+    "FX_CH0069_Halo/trail2": 0
+  }
+}

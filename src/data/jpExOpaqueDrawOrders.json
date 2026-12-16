@@ -1,0 +1,26 @@
+{
+  "jp-10015-0": [
+    {
+      "start": 220,
+      "end": 260,
+      "first": "/FX_Local_DM[2]/FX_Aris_Original_Ex01_Motion_Cam_Bg2[0]/blue[0]",
+      "last": "/FX_Local_DM[2]/FX_Aris_Original_Ex01_Motion_Cam_Bg2[0]/red[1]"
+    }
+  ],
+  "jp-10080-0": [
+    {
+      "start": 44,
+      "end": 55,
+      "first": "/Camera001[0]/FX_CH9997_EX1_Cam_Motion_01[0]/BG_3[1]",
+      "last": "/Camera001[0]/FX_CH9997_EX1_Cam_Motion_01[0]/BG_White[2]"
+    }
+  ],
+  "jp-16019-0": [
+    {
+      "start": 386,
+      "end": 448,
+      "first": "/CH0333/EX_Root/FX_Local_DM[1]/FX_CH0333_EX01_Motion_Glitch_01[8]/Particle System_22[0]",
+      "last": "/CH0333/EX_Root/FX_Local_DM[1]/FX_CH0333_EX01_Motion_Glitch_01[8]/Aura_In_3[2]"
+    }
+  ]
+}

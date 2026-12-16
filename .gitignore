@@ -1,0 +1,15 @@
+node_modules
+dist/
+*.glb
+*.gltf
+*.joint.br
+.DS_Store
+__pycache__/
+
+# Published separately from the web app.
+/public/ex-camera/
+/public/jp-ex/
+/public/jp-actors/
+
+/public/jp-cafe/
+/public/jp-recast/

@@ -1,0 +1,55 @@
+import { localized as l, type Localized } from '../../i18n/types'
+
+// Coordinates in public/recast-scenes.webp. Use the stable scene ID, never the order of a downloaded catalog.
+const scenes: [string, Localized][] = [
+  ['sccutscene-13000-01-original', l('控制室 · 完整段', '制御室・全編', '제어실 · 전체', 'Control room · Full')],
+  ['sccutscene-13000-01a', l('控制室 · 前段', '制御室・前半', '제어실 · 전반', 'Control room · Part 1')],
+  ['sccutscene-13000-01b', l('控制室 · 后段', '制御室・後半', '제어실 · 후반', 'Control room · Part 2')],
+  ['sccutscene-13000-02-original', l('车站 · 完整段', '駅・全編', '역 · 전체', 'Station · Full')],
+  ['sccutscene-13000-02a', l('车站 · 前段', '駅・前半', '역 · 전반', 'Station · Part 1')],
+  ['sccutscene-13000-02b', l('车站 · 后段', '駅・後半', '역 · 후반', 'Station · Part 2')],
+  ['sccutscene-13000-03-orginal', l('列车 · 完整段', '列車・全編', '열차 · 전체', 'Train · Full')],
+  ['sccutscene-13000-03a', l('列车 · 车厢', '列車・車内', '열차 · 객차', 'Train · Carriage')],
+  ['sccutscene-13000-03b', l('列车 · 站台', '列車・ホーム', '열차 · 승강장', 'Train · Platform')],
+  ['sccutscene-52000-01-01-original', l('和室 · 黄昏', '和室・夕暮れ', '다다미방 · 황혼', 'Tatami room · Dusk')],
+  ['sccutscene-52000-02', l('和室 · 对峙', '和室・対峙', '다다미방 · 대치', 'Tatami room · Duel')],
+  ['sccutscene-52000-03-01', l('异空间 · 转场', '異空間・転換', '이공간 · 전환', 'Rift · Transition')],
+  ['sccutscene-52000-03-01-5', l('异空间 · 远景', '異空間・遠景', '이공간 · 원경', 'Rift · Wide')],
+  ['sccutscene-52000-03-01-5-original', l('异空间 · 远景原剪辑', '異空間・遠景 原版', '이공간 · 원경 원본', 'Rift · Wide (original)')],
+  ['sccutscene-52000-03-01-original', l('异空间 · 转场原剪辑', '異空間・転換 原版', '이공간 · 전환 원본', 'Rift · Transition (original)')],
+  ['sccutscene-52000-03-02-original', l('异空间 · 束缚原剪辑', '異空間・拘束 原版', '이공간 · 구속 원본', 'Rift · Snare (original)')],
+  ['sccutscene-52000-03-02a', l('异空间 · 束缚', '異空間・拘束', '이공간 · 구속', 'Rift · Snare')],
+  ['sccutscene-52000-03-03-original', l('异空间 · 瞳孔原剪辑', '異空間・瞳 原版', '이공간 · 눈동자 원본', 'Rift · Eye (original)')],
+  ['sccutscene-52000-03-03a', l('异空间 · 瞳孔', '異空間・瞳', '이공간 · 눈동자', 'Rift · Eye')],
+  ['sccutscene-90002000-01', l('城市 · 登场', '市街地・登場', '도시 · 등장', 'City · Entrance')],
+  ['sccutscene-90002000-02-b-01', l('城市 · 驾驶舱', '市街地・操縦席', '도시 · 조종석', 'City · Cockpit')],
+  ['sccutscene-90002000-02-b-02', l('城市 · 对峙', '市街地・対峙', '도시 · 대치', 'City · Face-off')],
+  ['sccutscene-90002000-02-b-03', l('城市 · 远景', '市街地・遠景', '도시 · 원경', 'City · Wide')],
+  ['timeline-rakshir-part1-op', l('街道 · 外景', '街路・屋外', '거리 · 야외', 'Street · Exterior')],
+  ['sccutscene-52000-03-b-01-01', l('屏风 · 开场', '屏風・冒頭', '병풍 · 시작', 'Screen · Opening')],
+  ['sccutscene-52000-03-b-02-09', l('异空间 · 双人远景', '異空間・二人の遠景', '이공간 · 2인 원경', 'Rift · Wide duo')],
+  ['sccutscene-52000-03-b-02-10', l('异空间 · 侧面', '異空間・横顔', '이공간 · 측면', 'Rift · Profile')],
+  ['sccutscene-52000-03-b-03-01', l('异空间 · 网与眼', '異空間・網と目', '이공간 · 그물과 눈', 'Rift · Web and eye')],
+  ['sccutscene-52000-03-b-03-09', l('异空间 · 正面', '異空間・正面', '이공간 · 정면', 'Rift · Front')],
+  ['sccutscene-52000-03-b-03-10', l('异空间 · 侧近景', '異空間・横からの寄り', '이공간 · 측면 근경', 'Rift · Side close-up')],
+  ['sccutscene-52000-03-b-03-11', l('异空间 · 仰视', '異空間・見上げ', '이공간 · 올려다보기', 'Rift · Low angle')],
+  ['sccutscene-52000-03-b-03-12', l('异空间 · 双人', '異空間・二人', '이공간 · 2인', 'Rift · Duo')],
+  ['sccutscene-52000-03-b-03-13', l('和室 · 收束', '和室・終幕', '다다미방 · 마무리', 'Tatami room · Finale')],
+  ['group/racing', l('赛车结算', 'レース勝利', '레이싱 승리', 'Racing victory')],
+  ['group/swimsuit', l('泳装结算', '水着勝利', '수영복 승리', 'Swimsuit victory')],
+  ['group/magical', l('魔法少女结算', '魔法少女勝利', '마법소녀 승리', 'Magical girls')],
+]
+export const sceneInfo = new Map(scenes.map(([key, title], index) =>
+  [key.startsWith('group/') ? key : 'scene/' + key, { title, index }]))
+
+export const storyRoles = new Map<string, Localized>([
+  ['ch0258', l('星野（武装）', 'ホシノ（臨戦）', '호시노(무장)', 'Hoshino (Battle)')],
+  ['hina_original', l('日奈', 'ヒナ', '히나', 'Hina')],
+  ['ch0222_cutin', l('名草', 'ナグサ', '나구사', 'Nagusa')],
+  ['np0206', l('菖蒲', 'アヤメ', '아야메', 'Ayame')],
+  ['np0229', l('菖蒲', 'アヤメ', '아야메', 'Ayame')],
+  ['ch0336_cutin', l('柚子（武装）', 'ユズ（臨戦）', '유즈(무장)', 'Yuzu (Battle)')],
+  ['en0012', l('巨型机体', '巨大機体', '거대 기체', 'Giant mech')],
+  ['ch0161', l('紫', 'ユカリ', '유카리', 'Yukari')],
+  ['ch0225', l('桔梗', 'キキョウ', '키쿄', 'Kikyou')],
+])
