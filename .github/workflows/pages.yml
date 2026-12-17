@@ -1,9 +1,14 @@
-name: Publish studio to GitHub Pages
+name: Web CI and GitHub Pages
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      catalog_commit:
+        type: string
+        required: true
 
 concurrency:
   group: pages
@@ -13,30 +18,14 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 25
-          cache: npm
-      - run: npm ci
-      - name: Build the static studio
-        env:
-          STUDIO_ASSETS_B64: ${{ vars.STUDIO_ASSETS_B64 }}
-        run: |
-          test -n "$STUDIO_ASSETS_B64"
-          printf '%s' "$STUDIO_ASSETS_B64" | base64 --decode > .env.published.local
-          npm run build -- --mode published --base="/${GITHUB_REPOSITORY#*/}/"
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/verify-studio.yml
+    with:
+      pages_commit: ${{ inputs.catalog_commit || github.sha }}
 
   deploy:
-    needs: build
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       pages: write

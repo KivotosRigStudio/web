@@ -1,26 +1,42 @@
 name: Verify studio
 
 on:
-  push:
+  pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      pages_commit:
+        type: string
+        required: true
 
 permissions:
   contents: read
-
-concurrency:
-  group: verify-studio
-  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.pages_commit || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 25
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build:published
+      - name: Configure published assets
+        if: inputs.pages_commit
+        env:
+          STUDIO_ASSETS_B64: ${{ vars.STUDIO_ASSETS_B64 }}
+        run: |
+          test -n "$STUDIO_ASSETS_B64"
+          printf '%s' "$STUDIO_ASSETS_B64" | base64 --decode > .env.published.local
+      - name: Build the static studio
+        run: npm run build -- --mode published --base="/${GITHUB_REPOSITORY#*/}/"
+      - uses: actions/upload-pages-artifact@v4
+        if: inputs.pages_commit
+        with:
+          path: dist
