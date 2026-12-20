@@ -131,7 +131,7 @@ const published = {
   VITE_RECAST_ASSET_BASE: original + 'jp-recast/r98-e36ce345b2/',
   VITE_CAFE_ASSET_BASE: original + 'jp-cafe/r98-7213edc/',
   VITE_WEB_MEDIA: 'https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/',
-  VITE_WEB_RUNTIME: archive + '857f64284d012785d04f5f98ce0893e3ade4573c/web-r98/',
+  VITE_WEB_RUNTIME: archive + '1f5ba5dd1ad7fe934fdedea4da50b2aa1c752c47/web-r98/',
 }
 
 export default defineConfig(({ command, mode }) => ({
