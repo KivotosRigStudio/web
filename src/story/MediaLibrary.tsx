@@ -14,7 +14,7 @@ export default function MediaLibrary({tab,hidden}:{tab:string;hidden:boolean}) {
   const [assets,setAssets]=useState<AssetHeader[]>([])
   const [scenes,setScenes]=useState<Awaited<ReturnType<typeof cinemaScenes>>>()
   const label=useModelLabel(),lang=useStudioStore(s=>s.language),tr=useText()
-  const categories={field:tr('fieldScenes'),story:tr('storyScenes'),recast:tr('canRecast'),fixed:tr('fixedCast'),segment:tr('standalone')}
+  const categories={field:tr('fieldScenes'),story:tr('storyScenes'),segment:tr('standalone')}
   type Category=keyof typeof categories
   const [word,setWord]=useState('')
   const [type,setType]=useState<Category|''>(tab==='field'?'field':'')
@@ -50,30 +50,30 @@ export default function MediaLibrary({tab,hidden}:{tab:string;hidden:boolean}) {
     return assets.flatMap(t=>{
       if(!t.current||!t.duration)return []
       const entry=cinemaFor(t,scenes)
-      if(!entry?.parts.length)return []
-      const roles=[...new Set(entry.parts.flatMap(p=>p.seats.map(s=>s.actor)))]
+      if(!entry)return []
+      const roles=entry.parts.flatMap(p=>p.seats.map(s=>s.actor))
+      if(!roles.length)return []
       const actors=[...new Set([...roles,...t.web.flatMap(p=>p.actor?[p.actor]:[])])]
-      const tag:Category=roles.length?'recast':'fixed'
       const name=cinemaTitle(t,entry,lang)
       const segment=!scenes.has(t.id)
       const cover=cinemaCover(t.id,sceneInfo.get(entry.parts[0].id)?.index)
-      return [{id:t.id,title:name,tag,cover,
+      return [{id:t.id,title:name,cover,
         text:[t.id,name,cinemaTitle(t,entry),t.name,...actors,...actors.map(label),...t.stages.flatMap(p=>[p.id,...p.roles]),
           ...t.web.map(p=>p.name),...t.stories.map(s=>s.group_id),...t.field.map(f=>f.target_id),
           /highlander/i.test(t.name)?'海兰德 海兰达 光 望 双子 CH0242 CH0243':''].join(' '),
         line:[t.duration.toFixed(2)+' s',t.id===5026236?tr('nightHint'):'',
           actors.map(label).join(' / ')].filter(Boolean).join(' · '),
         badges:[...(t.stories.length?['story']:[]),...(t.field.length?['field']:[]),...(segment?['segment']:[])] as Category[],
-        order:/highlander/i.test(t.name)?0:segment?4:/ScCutScene|Rakshir/i.test(t.name)?1:roles.length?2:3}]
+        order:/highlander/i.test(t.name)?0:segment?4:/ScCutScene|Rakshir/i.test(t.name)?1:2}]
     }).sort((a,b)=>a.order-b.order||a.id-b.id)
   },[assets,scenes,label,lang])
   const counts=useMemo(()=>{
     const map=new Map<Category,number>()
-    for(const row of rows) for(const k of [row.tag,...row.badges])map.set(k,(map.get(k)||0)+1)
+    for(const row of rows) for(const k of row.badges)map.set(k,(map.get(k)||0)+1)
     return map
   },[rows])
   const query=word.toLowerCase().trim().split(/\s+/)
-  const matching=rows.filter(r=>(!type||type===r.tag||r.badges.includes(type)) && query.every(q=>r.text.toLowerCase().includes(q)))
+  const matching=rows.filter(r=>(!type||r.badges.includes(type)) && query.every(q=>r.text.toLowerCase().includes(q)))
   const change=(k:Category|'')=>{setPage(0);setType(k)}
   const pages=Math.ceil(matching.length/48)
   return <main hidden={hidden} className="workspace media-library">
@@ -96,7 +96,7 @@ export default function MediaLibrary({tab,hidden}:{tab:string;hidden:boolean}) {
           {v.cover?<span className={'cinema-cover '+v.cover.sheet} style={{backgroundPosition:v.cover.position}}/>:
             <span className="category-icon"><Box/></span>}
           <span className="row-main"><strong>{v.title}</strong><span className="subtle" title={v.line}>{v.line}</span></span>
-          <span className="tags">{v.badges.map(b=><span key={b}>{categories[b]}</span>)}<span>{categories[v.tag]}</span></span>
+          <span className="tags">{v.badges.map(b=><span key={b}>{categories[b]}</span>)}<span>{tr('canRecast')}</span></span>
           <ChevronRight/>
         </a>)}
       </div>
