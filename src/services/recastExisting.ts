@@ -172,7 +172,7 @@ export function playEx(shot: string, options: PlayOptions & { effects?: boolean;
     const slots = [main, ...copies.map(({ clip: original, start, end }, i) => {
       const { clip, scale } = isolateCastScale(original)
       const key = 'copy' + (i + 1)
-      const slot = roleSlot(i + 2, scene, key, main.actor, options)
+      const slot = roleSlot(i + 2, scene, key, donor.studio, options)
       slot.motion = main.motion
       slot.clip = clip.name
       slot.externalClips = [clip]

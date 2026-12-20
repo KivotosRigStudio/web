@@ -231,8 +231,6 @@ time {
 .stage-surface.cutin-preview:fullscreen { inset:0; background:black }
 .ex-controls { display:grid; gap:5px }
 .ex-controls summary { font-size:12px; color:var(--ink-accent); cursor:pointer; padding:3px }
-.ex-controls .cast-actions button[aria-pressed=true] { background:var(--accent-soft);color:var(--ink-accent) }
-.ex-controls .cast-actions button:not([aria-pressed=true]) { color:var(--text-secondary) }
 .workspace .transport { overflow-x:auto; scrollbar-width:none }
 .workspace .transport > * { flex-shrink:0 }
 .workspace .transport time { white-space:nowrap }
@@ -346,8 +344,7 @@ time {
 }
 .wiki-badge i,
 .slot-tag i,
-.actor-caption i,
-.slot-pill i {
+.actor-caption i {
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -413,27 +410,6 @@ time {
   background: var(--ink-accent);
   color: white;
 }
-.slot-pill {
-  min-width: 0;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  border-radius: 10px;
-  padding: 6px 9px;
-  font-size: 10px;
-}
-.slot-pill b {
-  flex: none;
-}
-.slot-pill i {
-  width: 5px;
-  height: 5px;
-}
-.slot-pill span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.slot-pill[aria-pressed='true'],
 .slot-tag {
   background: var(--accent-soft);
   color: var(--ink-accent);
@@ -869,6 +845,12 @@ time {
 .clip-chips button {
   padding: 2px 7px;
   font-size: 9px;
+}
+.clip-list .clip-extras {
+  display: block;
+  margin: 6px;
+  color: var(--text-secondary);
+  font-weight: 650;
 }
 .clip-list {
   overflow-y: auto;
@@ -1342,7 +1324,7 @@ input[type='color']::-webkit-color-swatch {
     font-size: 14px;
   }
 }
-.mobile-lang-select, .mobile-slot-select {
+.mobile-lang-select {
   display: none;
 }
 @media (min-width: 641px) {
@@ -2065,8 +2047,7 @@ input[type='color']::-webkit-color-swatch {
 
 .topbar-brand,
 .topbar-actions,
-.slot-controls,
-.slot-pills {
+.slot-controls {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -2084,13 +2065,14 @@ input[type='color']::-webkit-color-swatch {
   border: 1px solid var(--panel-border);
   gap: 2px;
 }
-.slot-pills {
-  gap: 2px;
-  overflow-x: auto;
-}
-.slot-pill {
-  white-space: nowrap;
-  min-height: 28px;
+.slot-controls .active-slot-select {
+  min-width: 0;
+  border: none;
+  border-radius: 7px;
+  color: var(--ink-accent);
+  background: var(--accent-soft);
+  font-size: 12px;
+  font-weight: 650;
 }
 .window-link { color: var(--text-secondary); }
 .window-link:focus-visible { outline: 2px solid var(--accent); }
@@ -2098,24 +2080,6 @@ input[type='color']::-webkit-color-swatch {
   color: var(--ink-accent);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.slot-transfer { color: var(--ink-accent); font-style: normal; }
-@media (min-width: 641px) and (max-width: 1120px) {
-  .slot-pills[data-multiple='true'] .slot-pill[aria-pressed='false'] span,
-  .slot-transfer { display: none; }
-  .topbar:has(.slot-pills[data-multiple='true']) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .topbar:has(.slot-pills[data-multiple='true']) :is(.guide-trigger span, .wiki-badge span) { display: none; }
-  .slot-pills[data-multiple='true'] .slot-pill[aria-pressed='false'] { flex: none; }
-  .slot-pills[data-multiple='true'] .slot-pill[aria-pressed='true'] span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-@media (min-width: 641px) and (max-width: 800px) {
-  .topbar:has(.slot-pills[data-multiple='true']) :is(.brand h1, .languages, .export-button span) { display: none; }
-  .topbar:has(.slot-pills[data-multiple='true']) .mobile-lang-select { display: inline-flex; }
 }
 .slot-controls .icon-button {
   width: 26px;
@@ -2506,18 +2470,17 @@ input[type='color']::-webkit-color-swatch {
     gap: 4px;
     padding: 4px;
   }
-  .brand h1, .topbar .wiki-badge, .export-button span, .topbar .languages,
-  .slot-controls:has(.mobile-slot-select) .slot-pills {
+  .brand h1, .topbar .wiki-badge, .export-button span, .topbar .languages {
     display: none;
   }
   .brand img { width: 28px; height: 28px; }
   .topbar-actions { gap: 2px; }
-  .topbar button, .topbar .window-link, .mobile-lang-select, .mobile-slot-select {
+  .topbar button, .topbar .window-link, .mobile-lang-select {
     min-height: 32px;
     min-width: 32px;
     padding: 0 5px;
   }
-  .mobile-lang-select, .mobile-slot-select {
+  .mobile-lang-select {
     display: inline-flex;
     flex: none;
     min-width: 34px;
@@ -2525,7 +2488,6 @@ input[type='color']::-webkit-color-swatch {
     gap: 2px;
     font-weight: 700;
   }
-  .slot-pill { gap: 3px; }
   .stage-caption { bottom: 27px; }
   .viewport-toolbar { left: 50%; right: auto; transform: translateX(-50%); top: 0; }
   .viewport-toolbar .icon-button { width: 32px; height: 32px; }
@@ -2815,7 +2777,6 @@ input[type='color']::-webkit-color-swatch {
     flex: 1 1 0; min-height: 42px; white-space: normal; overflow-wrap: anywhere;
     line-height: 1.25; font-size: 12px; padding: 4px;
   }
-  .workspace[data-integrated=true] .character-pane > .actor-target { margin: 9px 10px 0; }
   .workspace[data-integrated=true] .panel { background: var(--panel-elevated); }
   .workspace[data-integrated=true] .timeline { z-index: 8; }
   .workspace .timeline { bottom: var(--edge-b); padding: 3px 8px; border-radius: 13px; }
@@ -2826,7 +2787,7 @@ input[type='color']::-webkit-color-swatch {
   .workspace .clip-header :is(button, .clip-heading) { min-height: 40px; }
   .workspace .clip-header .icon-button { width: 40px; }
   .workspace .clip-picker.open { flex: 1; max-height: none; min-height: 0; }
-  .character-pane:has(.clip-picker.open) > :is(.actor-target, .actor-list) { display: none; }
+  .character-pane:has(.clip-picker.open) > .actor-list { display: none; }
   .workspace .clip-list button { min-height: 42px; }
   .workspace .clip-chips button { min-height: 34px; font-size: 12px; }
   .workspace .panel .search-field, .workspace .model-chooser .model-trigger { min-height: 42px; }
@@ -3052,7 +3013,8 @@ input[type='color']::-webkit-color-swatch {
   height: calc(var(--keyboard-height) - 8px);
   z-index: 12;
 }
-:root[data-keyboard] .character-pane:not(:has(.clip-picker.open)) > :is(.actor-target, .clip-picker) {
+:root[data-keyboard] .library-panel > .pair-bar,
+:root[data-keyboard] .character-pane:not(:has(.clip-picker.open)) > .clip-picker {
   display: none;
 }
 @media (max-width: 540px) {

@@ -84,6 +84,35 @@ test('racing and swimsuit casts follow the screen and keep track identities', ()
   assert.deepEqual(slots.map(s => s.id), [1, 2])
 })
 
+test('a surviving second slot takes the lead in a new EX and leaves both partners original', async t => {
+  const before = store.getState()
+  t.after(() => store.setState(before, true))
+  const s = store.getState()
+  s.addSlot()
+  s.removeSlot(1)
+  s.assign('actor', 'Airi')
+  const last = store.getState().slots[0]
+  assert.equal(last.id, 2)
+  const keys = ['main', 'partner1', 'partner2']
+  const carry = () => carryCast(store.getState().slots, 2, 'ex/new', keys, true)
+  assert.deepEqual(carry().actors, { main: 'Airi' })
+  s.updateSlot(2, { recast: { scene: 'ex/old', role: 'partner1' }, headActor: 'Akane',
+    halo: { ...last.halo, source: 'donorC', donor: 'Mika' }, randomLocks: { halo: true } })
+  const cast = carry()
+  assert.deepEqual(cast.actors, { main: 'Airi' })
+  assert.deepEqual(cast.heads, { main: 'Akane' })
+  assert.equal(cast.equipment.main.halo.donor, 'Mika')
+  assert.equal(cast.equipment.main.randomLocks.halo, true)
+  const originals = ['Aru', 'Hina', 'Mika']
+  await stagePerformance(cast, async () => ({
+    slots: keys.map((key, i) => roleSlot(i + 1, 'ex/new', key, originals[i], cast)), duration: 3,
+  }))
+  assert.deepEqual(store.getState().slots.map(s => s.actor), ['Airi', 'Hina', 'Mika'])
+  assert.equal(store.getState().activeId, 1)
+  const ordered = [store.getState().slots[2], store.getState().slots[1], store.getState().slots[0]]
+  assert.deepEqual(carryCast(ordered, 1, 'ex/pair', keys.slice(0, 2)).actors, { main: 'Mika', partner1: 'Hina' })
+})
+
 test('keeping a cast carries borrowed parts and offsets with the selected actor', () => {
   const slots = seats()
   slots[0].halo = { ...slots[0].halo, source: 'donorC', donor: 'Mika', position: [.12, 0, 0] }

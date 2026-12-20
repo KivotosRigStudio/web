@@ -190,12 +190,13 @@ export const initialRuntime = (previous?: SlotRuntime): SlotRuntime => ({
   sourceNames: [],
 })
 const defaultModel = 'Hina (Dress)'
+const defaultClip = 'Cafe_Reaction'
 export function createSlot(id: number, actor: string = defaultModel): Slot {
   return {
     id,
     actor,
     motion: actor,
-    clip: 'Cafe_Reaction',
+    clip: defaultClip,
     ...identityTransform(),
     embedded: {},
     weapon: defaultWeapon(),
@@ -256,6 +257,7 @@ const firstLanguage = detectBrowserLanguage(
 )
 
 interface UI {
+  bodyClipsOnly: boolean
   actorFilters?: import('../services/catalogSearch').ActorFilters
   actorPicker?: string
   lineupDraft?: { action: string; title: string; actor?: string }[]
@@ -312,6 +314,8 @@ interface StudioState {
   addSlot: () => void
   removeSlot: (id: number) => void
   focusSlot: (id: number) => void
+  pickCharacter: (model: string, hasDefault?: boolean) => void
+  playModelDefault: (model: string) => void
   assign: (role: AssignmentTarget, model: string) => void
   swap: () => void
   registerFile: (file: File, motionOnly?: boolean) => string
@@ -341,6 +345,10 @@ export function formationStartWindow(slots: Slot[], runtime: StudioState['runtim
     ),
   )
 }
+export function motionSource(slot: Slot) {
+  return slot.recast?.originalActor ?? slot.motion
+}
+
 export function freeSlotId(s: Pick<StudioState,'slots'|'joint'>) {
   if (s.slots.length >= 4) return
   // Keep the IDs of temporarily removed performers available for restoring the cast.
@@ -408,7 +416,7 @@ function patchSlot(slot: Slot, change: Partial<Slot>): Slot {
   if (!('cafeClip' in change) && ('motion' in change || 'clip' in change || 'externalClips' in change))
     next.cafeClip = undefined
   if (!next.cafeClip) next.cafeWindows = undefined
-  if (change.clip !== undefined) next.clipSelectionRevision = (slot.clipSelectionRevision ?? 0) + 1
+  if (change.clip !== undefined) next.clipSelectionRevision = change.clipSelectionRevision ?? (slot.clipSelectionRevision ?? 0) + 1
   return next
 }
 export const singlePanelQuery = '(max-width: 900px), (max-width: 1180px) and (pointer: coarse)'
@@ -454,6 +462,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       set({favorites})
     },
     ui: {
+      bodyClipsOnly: false,
       guideOpen: false,
       left: 'characters',
       right: 'adjust',
@@ -699,6 +708,34 @@ export const useStudioStore = create<StudioState>((set, get) => {
       const s = get()
       if (s.slots.some((slot) => slot.id === id)) set({ activeId: id, selectedProp: null })
     },
+    pickCharacter(model, hasDefault = true) {
+      const s = get()
+      const slot = s.slots.find(item => item.id === s.activeId)!
+      const preview = hasDefault && s.slots.length === 1 && !slot.recast && !slot.jpEx && !slot.cafeClip &&
+        !slot.externalClips.length && !slot.endClip && !slot.clipSelectionRevision && slot.actor === slot.motion
+      if (!preview || slot.actor === model) return s.assign('actor', model)
+      // A passive preview can follow several model picks. Explicitly picking even
+      // the default clip in the drawer ends that behavior.
+      updateActive({
+        actor: model, motion: model, clip: defaultClip, clipSelectionRevision: 0, embedded: {},
+        rig: { ...slot.rig, overrides: {}, selectedBone: '', secondaryClip: '' },
+      })
+      s.remember(model, 'actor')
+    },
+    playModelDefault(model) {
+      const s = get()
+      const slot = s.slots.find(item => item.id === s.activeId)!
+      s.leaveRecast(slot.id)
+      const current = get().slots.find(item => item.id === slot.id)!
+      updateActive({
+        ...castAppearance(slot),
+        motion: model, clip: defaultClip, externalClips: [], embedded: {}, endClip: undefined, socket: undefined,
+        jpEx: undefined, exBattle: undefined, exCamera: undefined, exEffects: undefined, exAudio: undefined,
+        rig: { ...current.rig, ...faceSelection(slot.rig), overrides: {}, selectedBone: '', secondaryClip: '' },
+      })
+      s.remember(model, 'motion')
+      s.setTimeline({ playing: true })
+    },
     assign(role, model) {
       const slot = get().slots.find((s) => s.id === get().activeId)!
       get().remember(model, import.meta.env?.LOCAL_PLAYER && slot[role] !== model ? role : undefined)
@@ -756,7 +793,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         jpEx: undefined,
         exBattle: undefined,
         socket: undefined,
-        clip: 'Cafe_Reaction',
+        clip: defaultClip,
         rig: defaultRig(),
         externalClips: [],
       })
@@ -817,7 +854,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
               : clips
             return {
               ...slot,
-              clip: preview.find((c) => c.name === 'Cafe_Reaction')?.name ?? preview[0]?.name ?? '',
+              clip: preview.find((c) => c.name === defaultClip)?.name ?? preview[0]?.name ?? '',
             }
           })
         }

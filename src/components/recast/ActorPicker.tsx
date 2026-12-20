@@ -17,6 +17,7 @@ type PickerProps = {
   context?: string
   selected?: string
   choose: (id:string)=>void
+  quickMotion?: (id:string)=>(()=>void) | undefined
   available?: ReadonlySet<string>
   includeLocal?: boolean
   part?: BorrowedPart | 'head' | 'actor'
@@ -35,7 +36,7 @@ const batch = 48
 const tabs = ['all','latest','favorites'] as const
 const groups = ['schools','outfits','types','abilities'] as const
 
-export function ActorList({target,context,selected,choose,available,includeLocal=true,part,receiver,seat,locked,hint,choices,inputRef,close}:PickerProps) {
+export function ActorList({target,context,selected,choose,quickMotion,available,includeLocal=true,part,receiver,seat,locked,hint,choices,inputRef,close}:PickerProps) {
   const t=useText(), lang=store(s=>s.language), currentPicker=store(s=>s.ui.actorPicker)
   const models=store(s=>s.models), files=store(s=>s.localFiles)
   const favorites=store(s=>s.favorites), recent=store(s=>s.recentPicks)
@@ -188,8 +189,8 @@ export function ActorList({target,context,selected,choose,available,includeLocal
         {grade&&matrix===undefined?<small role="status">{t('loading')}</small>:visible.slice(0,view.limit).map(({id,model,reason,warning,detail,risk})=>{
           const name=model?.names[lang]??files[id]?.name??id
           const outfit=model?model.tags.map(v=>variantLabel(v,lang)).join(' / '):t('localType')
-          const used=close&&target!=='browse-source'&&target!=='motion-actor'?'':actor?.actor===id?actor.motion===id?'A/B':'A':actor?.motion===id?'B':''
           const ex=!!model && !!exDonorForMotion(id)
+          const play=quickMotion?.(id)
           const full=model?modelLabel(model,lang):name
           const title=[full,model?.names.en,id,ex?t('hasEx'):'',warning,detail].filter(Boolean)
           return <div key={id} className="actor-item">
@@ -199,8 +200,11 @@ export function ActorList({target,context,selected,choose,available,includeLocal
               <span className="actor-name"><strong>{name}</strong><small data-warning={!!warning&&!risk}>
                 {risk&&<TriangleAlert size={12} aria-label={warning}/>}{risk?outfit:warning||outfit}
               </small></span>
-              {used?<b className="actor-marker">{used}</b>:selected===id?<Check className="actor-marker" size={12}/>:ex&&<b className="actor-ex">EX</b>}
+              {selected===id?<Check className="actor-marker" size={12}/>:ex&&<b className="actor-ex">EX</b>}
             </button>
+            {play&&<button type="button" className="actor-quick-motion" data-motion={id}
+              title={t('quickMotion')+' · '+full} aria-label={t('pairMotion')+' · '+full}
+              onClick={()=>{input.current?.blur();play()}}>{t('pairMotion')}</button>}
             {model&&<button type="button" className="cast-star" title={t('favorites')+' · '+full} aria-label={t('favorites')+' '+full}
               aria-pressed={favorites.includes(id)} onClick={()=>store.getState().favorite(id)}><Star size={13} fill={favorites.includes(id)?'currentColor':'none'}/></button>}
           </div>
@@ -245,8 +249,7 @@ export function ActorButton({title,children,className='model-trigger',disabled,p
   useLayoutEffect(()=>()=> {
     if(store.getState().ui.actorPicker===identity)store.getState().updateUI({actorPicker:undefined})
   },[identity])
-  const panel=open && (document.querySelector<HTMLElement>('.library-panel')?.offsetWidth
-    ? document.querySelector('.library-panel') : trigger.current?.closest('.panel'))
+  const panel=open && trigger.current?.closest('.panel')
   const current=props.choices?.[props.selected??'']??(props.selected&&label(props.selected))
   return <>
     <button ref={trigger} type="button" className={className} data-picker={props.target} title={title+(current?' · '+current:'')}

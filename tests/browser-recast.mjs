@@ -58,13 +58,20 @@ export async function checkStoryLibrary({ actorsById = {}, onFrame } = {}) {
       api.setPlaying(false)
       await ready()
       for (const [role, actor] of Object.entries(actorsById[id] ?? {})) {
-        const seat = all('.rc-seat').find(node => node.dataset.seat === role)
-        check(seat, 'Missing role ' + id + ' ' + role)
-        seat.querySelector('.rc-person').click()
-        await until(() => seat.dataset.selected === 'true', 'Select ' + role)
-        const button = all('.rc-actors button').find(node => node.dataset.actor === actor)
-        check(button, 'Missing actor ' + actor)
-        button.click()
+        if (item.roles.length > 1) {
+          const seat = all('.rc-seat').find(node => node.dataset.seat === role)
+          check(seat, 'Missing role ' + id + ' ' + role)
+          seat.querySelector('.rc-person').click()
+          await until(() => seat.dataset.selected === 'true', 'Select ' + role)
+        }
+        one('.inspector-panel [data-picker="part-actor"]').click()
+        await until(() => one('.actor-sheet input[type=search]'), 'Open model picker')
+        const input = one('.actor-sheet input[type=search]')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, actor)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        const actorButton = () => all('.actor-sheet [data-actor]').find(node => node.dataset.actor === actor)
+        await until(actorButton, 'Find actor ' + actor)
+        actorButton().click()
         await until(() => api.status().some(s => s.role === role && s.actor === actor), 'Cast ' + actor)
         await ready()
       }
@@ -80,7 +87,7 @@ export async function checkStoryLibrary({ actorsById = {}, onFrame } = {}) {
       check(seats.length === item.roles.length &&
         seats.every((s, k) => s.role === item.roles[k] && s.scene === id && s.clip && s.status === 'ready'),
         'Unexpected cast ' + id)
-      check(all('.rc-seat').length === seats.length && one('.rc-now strong').textContent === title, 'Wrong card ' + id)
+      check(all('.rc-seat').length === (seats.length > 1 ? seats.length : 0) && one('.rc-now strong').textContent === title, 'Wrong card ' + id)
       check(one('.rc-image')?.getAttribute('aria-pressed') === 'true', 'Background disabled ' + id)
       const mode = one('.rc-view select')?.value
       check(mode === (i === 0 ? 'shot' : 'follow'), 'Unexpected camera ' + id)

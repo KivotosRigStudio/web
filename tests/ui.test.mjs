@@ -10,7 +10,7 @@ import { gizmoShortcut } from '../src/components/Viewport3D.tsx'
 import { AdjustInspector } from '../src/components/AdjustInspector.tsx'
 import { jpStudents, jpMotionStudent } from '../src/engine/jpRoster.ts'
 import { GuideDialog, toggleGuideShortcut } from '../src/components/GuideModal.tsx'
-import { HaloControls } from '../src/components/PropInspector.tsx'
+import { StudioCast } from '../src/components/recast/CastPicker.tsx'
 import { CropOverlay } from '../src/components/CropOverlay.tsx'
 import { useStudioStore as store } from '../src/store/useStudioStore.ts'
 import { languages, translate } from '../src/i18n/index.ts'
@@ -97,7 +97,7 @@ test('all localized guide steps render their image, shortcuts, arrows and final 
   }
 })
 
-test('halo controls render localized modes, donor errors and collapsed fine tuning in every language', (t) => {
+test('the single cast picker shows localized halo modes, donor errors and collapsed fine tuning in every language', (t) => {
   const snapshot = store.getInitialState()
   const { slots, language, runtime } = snapshot
   t.after(() => Object.assign(snapshot, { slots, language, runtime }))
@@ -105,16 +105,20 @@ test('halo controls render localized modes, donor errors and collapsed fine tuni
   for (const lang of languages) {
     snapshot.language = lang
     for (const source of ['actorA', 'motionB', 'donorC', 'hidden']) {
-      snapshot.slots = [{ ...slots[0], halo: { ...slots[0].halo, source } }]
-      const html = renderToStaticMarkup(createElement(HaloControls))
-      assert.ok(html.includes(translate(lang, 'haloSource')))
-      assert.equal((html.match(/aria-pressed=/g) ?? []).length, 4)
-      assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1)
-      assert.equal(html.includes('role="alert"'), source === 'donorC')
-      assert.equal(html.includes(translate(lang, 'haloFailed')), source === 'donorC')
-      assert.equal(html.includes('accept=".glb"'), source === 'donorC')
-      assert.equal(html.includes('<details class="disclosure grip-offset">'), source !== 'hidden')
-      assert.equal((html.match(/type="range"/g) ?? []).length, source === 'hidden' ? 0 : 7)
+      snapshot.slots = [{ ...slots[0], halo: { ...slots[0].halo, source, donor: 'Airi' } }]
+      const html = renderToStaticMarkup(createElement(StudioCast))
+      for (const field of ['actor', 'head', 'weapon', 'halo'])
+        assert.equal(html.split('data-picker="part-' + field + '"').length, 2)
+      const halo = html.split('data-picker="part-halo"')[1].split('</details>')[0]
+      const mode = { actorA: 'followBody', motionB: 'followMotion', donorC: 'donor', hidden: 'hide' }[source]
+      assert.ok(halo.includes(translate(lang, 'haloPart')))
+      assert.ok(halo.includes(translate(lang, mode)))
+      assert.equal(halo.includes('role="alert"'), source === 'donorC')
+      assert.equal(halo.includes(translate(lang, 'haloFailed')), source === 'donorC')
+      assert.ok(halo.includes('<details class="disclosure grip-offset" data-part="halo">'))
+      assert.ok(halo.includes(renderToStaticMarkup(translate(lang, 'haloOffset'))))
+      assert.ok(halo.includes('accept=".glb"'))
+      assert.equal((halo.match(/type="range"/g) ?? []).length, source === 'hidden' ? 0 : 7)
     }
   }
 })

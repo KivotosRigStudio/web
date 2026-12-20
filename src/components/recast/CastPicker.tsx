@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { ChevronRight, Dices, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
 import { emptyActorFilters, matchingActors } from '../../services/catalogSearch'
 import { ActorButton } from './ActorPicker'
 import { compatibleActors, partCompatibility, pickerFit, rigFamily } from '../../services/recastCompatibility'
 import { knownActor, recastRole, setHead } from '../../services/recastStage'
-import { useStudioStore as store, useActiveSlot, useText, type Slot } from '../../store/useStudioStore'
+import { useStudioStore as store, useActiveSlot, useText, motionSource, type Slot } from '../../store/useStudioStore'
 import { faceSelection } from '../../engine/RigDefinition'
 import { defaultHalo, defaultWeapon } from '../../engine/PropTypes'
+import { HaloControls, WeaponControls } from '../PropInspector'
 import { useModelLabel } from '../shared'
 import './castPicker.css'
 
@@ -18,7 +19,8 @@ type Seat = { key:string; actor:string; locks?:Slot['randomLocks']; scene?:strin
 const pick = (pool:string[]) => pool[Math.floor(Math.random()*pool.length)]
 const usable = (grade?:string) => grade === 'A' || grade === 'B'
 
-export function CastPicker({seats,seat,looks,change,busy,allowed,updateLocks,context}:{
+export function CastPicker({seats,seat,looks,change,busy,allowed,updateLocks,context,adjustments}:{
+  adjustments?: { weapon:ReactNode; halo:ReactNode }
   context?:string
   seats:Seat[]; seat:Seat; looks:Looks; change:(next:Looks,picked?:string)=>void; busy?:boolean
   allowed?:(seat:string,field:Part,body:string)=>string[]
@@ -103,7 +105,8 @@ export function CastPicker({seats,seat,looks,change,busy,allowed,updateLocks,con
       const selectedName=selected ? sourceNames[selected]??((gear?t('donor')+' · ':'')+label(selected))
         : t(field==='head'?'followBody':'originalSettings')
       const locked=!!locks[field]
-      return <div key={field} className="cast-row" data-locked={locked}>
+      return <Fragment key={field}>
+      <div className="cast-row" data-locked={locked}>
         <ActorButton context={context} className="cast-pick" title={seatName+' · '+parts[field]} target={'part-'+field}
           selected={selected} choose={id=>choose(field,id)} includeLocal={!allowed} locked={locked}
           part={field} receiver={actor} seat={seat}
@@ -117,6 +120,8 @@ export function CastPicker({seats,seat,looks,change,busy,allowed,updateLocks,con
         <button title={t('restorePart')+' '+parts[field]} aria-label={t('restorePart')+' '+parts[field]}
           onClick={()=>choose(field)}><RotateCcw/></button>
       </div>
+      {gear && adjustments?.[field]}
+      </Fragment>
     })}</div>
     <div className="cast-actions">
       <button onClick={()=>random('mix')}>{t('randomMix')}</button>
@@ -128,7 +133,7 @@ export function CastPicker({seats,seat,looks,change,busy,allowed,updateLocks,con
 }
 
 function originalActor(slot:Slot) {
-  const id=slot.recast?.originalActor??slot.motion
+  const id=motionSource(slot)
   return knownActor(id)?id:slot.actor
 }
 
@@ -175,5 +180,6 @@ export function StudioCast() {
     }
   }
   return <CastPicker seats={seats} seat={seats.find(s=>s.key===String(active.id))!} looks={looks} change={change}
+    adjustments={{weapon:<WeaponControls/>,halo:<HaloControls/>}}
     updateLocks={randomLocks=>store.getState().updateSlot(active.id,{randomLocks})}/>
 }

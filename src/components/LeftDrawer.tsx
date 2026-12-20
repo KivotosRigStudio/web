@@ -1,3 +1,4 @@
+import { loadNativeCatalog, type NativeClip } from '../services/recastCatalog'
 import { nativeActuation } from '../services/nativeActuation'
 import { actionLabel } from './recast/motionLabels'
 import { hideNonBodyLabel, motionLabel } from '../i18n/nativeActuation'
@@ -7,6 +8,8 @@ import { JointLibrary } from './JointLibrary'
 import { PropLibrary } from './PropLibrary'
 import {
   Archive,
+  Check,
+  RotateCcw,
   History,
   ChevronDown,
   ChevronUp,
@@ -23,13 +26,17 @@ import { lazy, Suspense, memo, useEffect, useMemo, useRef, useState, type RefObj
 import { exDonorForMotion } from '../engine/jpRoster'
 import { translate, type Language } from '../i18n'
 import { extraOutfitTags, filterCharacters, variantLabel, modelLabel, type CatalogModel } from '../services/wikiCatalog'
-import { useStudioStore, useText, useActiveSlot, type AssignmentTarget } from '../store/useStudioStore'
+import { useLabels } from './recast/labels'
+import { seatLabel } from './recast/positions'
+import { activeClipName } from '../store/activeClip'
+import { knownActor } from '../services/recastStage'
+import { motionSource, useStudioStore, useText, useActiveSlot, type AssignmentTarget, type Slot } from '../store/useStudioStore'
 import { schoolNames, schoolLabels, type School } from '../i18n/schools'
 import { hasExLayers, loadExLayers } from '../engine/ExEffects'
 import { JpExLibrary } from './JpExLibrary'
 import { exPairOptions, linkedExBattle } from '../engine/ExSequence'
 import { exShot, loadExShot } from '../engine/ExCamera'
-import { clipSequence, sequenceDuration, type ClipCategory, type ClipInfo } from '../engine/AnimationUtils'
+import { clipSequence, describeClip, sequenceDuration, type ClipCategory, type ClipInfo } from '../engine/AnimationUtils'
 import { PickerFace, IconButton, Portrait, SelectBox, Tabs, useModelLabel } from './shared'
 
 const RecastLibrary = lazy(() => import('./recast/RecastLibrary'))
@@ -72,7 +79,7 @@ const CharacterCard = memo(function CharacterCard({
       </span>
       {(hasEx || actor || motion) && <span className="picker-flags">
         {hasEx && <span title={translate(lang, 'hasEx')}>EX</span>}
-        {(actor || motion) && <b>{actor && motion ? 'A/B' : actor ? 'A' : 'B'}</b>}
+        {(actor || motion) && <Check size={12} />}
       </span>}
     </button>
   )
@@ -233,7 +240,7 @@ function ExSequenceControl({ slot, clips }: { slot: ReturnType<typeof useActiveS
   )
 }
 
-function ClipPicker() {
+function ClipPicker({ native, playScene }: { native?: NativeClip[]; playScene?: (scene: string) => void }) {
   const t = useText(),
     slot = useActiveSlot(),
     runtime = useStudioStore((s) => s.runtime[s.activeId]),
@@ -268,22 +275,36 @@ function ClipPicker() {
       setImporting(false)
     }
   }
-  const clips = runtime?.clips ?? []
   const lang = useStudioStore(s => s.language)
-  const sourceUrl = useStudioStore(s => s.models.find(m => m.id === slot.motion)?.url)
-  const [hideNonBody, setHideNonBody] = useState(false)
-  // Imported takes can deliberately reuse an original name; never label those by name.
-  const imported = new Set(slot.externalClips?.map(c => c.name))
-  const scopes = clips.map(c => imported.has(c.name) ? undefined :
-    nativeActuation(slot.motion, slot.recast?.nativeClip?.name === c.name &&
-      Math.abs(slot.recast.nativeClip.duration - c.duration) < .001 ? slot.recast.nativeClip : c, sourceUrl))
-  const selectedScope = scopes[clips.findIndex(c => c.name === slot.clip)]
-  const caption = (name:string) => import.meta.env.LOCAL_PLAYER && lang==='zh' && !imported.has(name) && sourceUrl
+  const source = motionSource(slot)
+  const sourceUrl = useStudioStore(s => s.models.find(m => m.id === source)?.url)
+  const hideNonBody = useStudioStore(s => s.ui.bodyClipsOnly)
+  const loaded = runtime?.clips ?? []
+  const imported = new Set(slot.externalClips.map(c => c.name))
+  const named = new Set(native?.map(c => c.name))
+  const extras = native ? loaded.filter(c => !named.has(c.name) || imported.has(c.name)) : []
+  const clips = native ? native.map(describeClip) : loaded
+  const duplicated = (clip: ClipInfo) => !!native && named.size < native.length &&
+    clips.some(c => c !== clip && c.name === clip.name)
+  const scopes = clips.map((c, i) => nativeActuation(source, native?.[i] ?? c, sourceUrl))
+  const current = slot.recast?.nativeClip
+  const selected = native && current ? native.findIndex(c => c.index === current.index)
+    : native && imported.has(slot.clip) ? -1 : clips.findIndex(c => c.name === slot.clip)
+  const selectedScope = scopes[selected]
+  const caption = (name:string) => import.meta.env.LOCAL_PLAYER && (native || !imported.has(name)) && sourceUrl
     ? actionLabel(name,lang) : name
   const term = query.trim().toLowerCase()
-  const filtered = clips.filter((clip, i) => (!hideNonBody || !scopes[i]) &&
-    (filter === 'all' || clip.category === filter) && (clip.name.toLowerCase().includes(term) || caption(clip.name).toLowerCase().includes(term)),
-  )
+  const matches = (clip: ClipInfo) => (filter === 'all' || clip.category === filter) &&
+    (clip.name.toLowerCase().includes(term) || caption(clip.name).toLowerCase().includes(term))
+  const filtered = clips.filter((clip, i) => (!hideNonBody || !scopes[i]) && matches(clip))
+  const extraMatches = extras.filter(matches)
+  function chooseClip(clip: ClipInfo) {
+    const entry = native?.[clips.indexOf(clip)]
+    if (entry && playScene && (slot.jpEx || slot.motion !== source || duplicated(clip) || imported.has(clip.name) ||
+        !loaded.some(c => c.name === clip.name && Math.abs(c.duration - clip.duration) < .001))) {
+      playScene('model/' + encodeURIComponent(source) + '/' + entry.index)
+    } else setClip(clip.name)
+  }
   return (
     <section className={'clip-picker' + (open ? ' open' : '')}>
       <div className="clip-header">
@@ -291,7 +312,7 @@ function ClipPicker() {
           onClick={() => useStudioStore.getState().updateUI({ clipsOpen: !open })}>
           <Clapperboard size={16} />
           <b>{t('clips')}</b>
-          <span className="counter">{clips.length}</span>
+          <span className="counter" title={t('clipCountHint')}>{filtered.length}</span>
           {open ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
         </button>
         <IconButton
@@ -317,11 +338,11 @@ function ClipPicker() {
       {open && (
         <>
           {!slot.recast && <div className="chips ex-playback-controls">
-            <ExSequenceControl key={slot.motion + '/' + slot.clip + '/sequence'} slot={slot} clips={clips} />
+            <ExSequenceControl key={slot.motion + '/' + slot.clip + '/sequence'} slot={slot} clips={loaded} />
             <ShotToggle
               key={slot.motion + '/' + slot.clip}
               slot={slot}
-              duration={clips.find((c) => c.name === slot.clip)?.duration}
+              duration={loaded.find((c) => c.name === slot.clip)?.duration}
             />
           </div>}
           <label className="search-field clip-search">
@@ -338,25 +359,27 @@ function ClipPicker() {
               ),
             )}
             {scopes.some(Boolean) && <button data-native-hide="" aria-pressed={hideNonBody}
-              onClick={() => setHideNonBody(!hideNonBody)}>{hideNonBodyLabel(lang)}</button>}
+              aria-label={hideNonBodyLabel(lang)} onClick={() => useStudioStore.getState().updateUI({ bodyClipsOnly: !hideNonBody })}>{hideNonBodyLabel(lang)}</button>}
           </div>
           {selectedScope && <small className="native-clip-notice" role="status">{motionLabel(lang, selectedScope, true)}</small>}
           <div className="clip-list">
             {filtered.map((c) => {
-              const scope = scopes[clips.indexOf(c)]
-              const battle = slot.clip === c.name ? linkedExBattle(slot, clips) : undefined
+              const index = clips.indexOf(c)
+              const scope = scopes[index]
+              const take = native?.[index]
+              const battle = !imported.has(c.name) && slot.clip === c.name ? linkedExBattle(slot, loaded) : undefined
               const parts = battle ? [c, battle] : c.chain === 'start' ? clipSequence(clips, c.name, true) : [c]
               return (
                 <button
                   className="clip"
-                  key={c.name}
-                  aria-pressed={slot.clip === c.name}
-                  onClick={() => setClip(c.name)}
+                  key={take?.index ?? c.name}
+                  aria-pressed={index === selected}
+                  onClick={() => chooseClip(c)}
                   data-native-scope={scope}
                   title={parts.map((p) => p.name).join(' → ') + (scope ? ' · ' + motionLabel(lang, scope, true) : '')}
                 >
                   <i />
-                  <span>{caption(c.name)}{scope && <small> · {motionLabel(lang, scope)}</small>}</span>
+                  <span>{caption(c.name)}{take && duplicated(c) && ' · #' + take.index}{scope && <small> · {motionLabel(lang, scope)}</small>}</span>
                   {parts.length > 1 ? (
                     <Link2 size={12} aria-label={t('chain')} />
                   ) : (
@@ -366,7 +389,14 @@ function ClipPicker() {
                 </button>
               )
             })}
-            {!filtered.length && (
+            {!!extraMatches.length && <>
+              <small className="clip-extras">{t('extraTracks')} · {extraMatches.length}</small>
+              {extraMatches.map(c => <button className="clip" key={c.name} title={c.name}
+                aria-pressed={slot.clip === c.name} onClick={() => setClip(c.name)}>
+                <i /><span>{c.name}</span><time>{c.duration.toFixed(2)} s</time>
+              </button>)}
+            </>}
+            {!filtered.length && !extraMatches.length && (
               <p className="empty-state">{t(runtime?.status === 'loading' ? 'loadingClips' : 'noClips')}</p>
             )}
           </div>
@@ -375,22 +405,104 @@ function ClipPicker() {
     </section>
   )
 }
+function isEx(slot: Slot) {
+  return !!(slot.recast?.scene.startsWith('ex/') || slot.exCamera)
+}
+
+function PairBar() {
+  const t = useText(), l = useLabels(), label = useModelLabel(), slot = useActiveSlot()
+  const slots = useStudioStore(s => s.slots)
+  const lang = useStudioStore(s => s.language)
+  const phase = useStudioStore(activeClipName)
+  const source = motionSource(slot)
+  const role = slots.length > 1 ? seatLabel(slot, slots.indexOf(slot), l) : ''
+  const ex = isEx(slot)
+  const clip = ex ? phase === slot.exBattle ? t('skillPhase') : 'EX'
+    : slot.recast?.scene.startsWith('formation/') ? l(slot.recast.scene.endsWith('-pickup') ? 'formation' : 'idle')
+    : phase && (!slot.recast && slot.externalClips.some(c => c.name === phase) ? phase : actionLabel(phase, lang))
+  const changed = (ex ? slots : [slot]).filter(s => s.actor !== motionSource(s) && knownActor(motionSource(s)))
+  const browse = (mode: string) => {
+    if (location.hash !== '#' + mode) location.hash = mode
+    else useStudioStore.getState().updateUI(mode === 'studio' ? { clipsOpen: false } : { clipBrowser: slot.id })
+  }
+  const modelTitle = t('pairModel') + (role ? ' · ' + role : '')
+  const motionTitle = t('pairMotion') + (clip ? ' · ' + clip : '')
+  return <div className="pair-bar" role="group" aria-label={t('pairLabel')}>
+    <button className="pair-model" aria-label={modelTitle + ' · ' + label(slot.actor)}
+      title={modelTitle + ' · ' + label(slot.actor)} onClick={() => browse('studio')}>
+      <PickerFace id={slot.actor} />
+      <span>
+        <small className={role ? 'pair-seat' : undefined} data-slot={slot.id}>
+          {t('pairModel')}{role && <span className="seat-name"> · {role}</span>}
+        </small>
+        <strong>{label(slot.actor)}</strong>
+      </span>
+    </button>
+    <button className="pair-motion" title={motionTitle + ' · ' + label(source)} onClick={() => browse(ex ? 'ex' : 'motion')}>
+      <PickerFace id={source} />
+      <span><small>{motionTitle}</small><strong>{label(source)}</strong></span>
+    </button>
+    {!!changed.length && <IconButton label={t('restoreOriginal')} onClick={() => {
+      const s = useStudioStore.getState()
+      for (const member of changed) s.castActor(member.id, motionSource(member))
+    }}><RotateCcw size={15} /></IconButton>}
+  </div>
+}
+
 function StudioCharacters({ input }: { input: RefObject<HTMLInputElement | null> }) {
-  const t = useText(), label = useModelLabel(), slot = useActiveSlot()
-  const target = useStudioStore(s => s.ui.target)
+  const l = useLabels(), slot = useActiveSlot()
+  const pending = useRef<AbortController | null>(null)
+  const [failed, setFailed] = useState(false)
+  // The EX driver may only expose its own tracks. Use the same native clips as
+  // the motion list, also to distinguish models that have no default motion.
+  const [catalog, setCatalog] = useState<Map<string, NativeClip[]> | null>()
+  useEffect(() => {
+    void loadNativeCatalog().then(models => setCatalog(new Map(models.map(m => [m.actor, m.clips]))),
+      () => setCatalog(null))
+  }, [])
+  useEffect(() => () => pending.current?.abort(), [slot.id])
+  function quickMotion(id: string) {
+    const shot = isEx(slot) && exDonorForMotion(id)?.cutins[0]?.shot.id
+    if (shot) return () => void playScene('ex/' + shot)
+    if (!catalog?.has(id)) return
+    return () => {
+      pending.current?.abort()
+      setFailed(false)
+      useStudioStore.getState().playModelDefault(id)
+      location.hash = 'motion'
+    }
+  }
+  async function playScene(scene: string) {
+    pending.current?.abort()
+    setFailed(false)
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
+    try {
+      const [{ recast }, { carryCast }] = await Promise.all([import('../services/recast'), import('./recast/library')])
+      const roles = scene.startsWith('ex/') ? (await recast.exRoles(scene.slice(3))).map(r => r.key) : ['main']
+      if (signal.aborted) return
+      const s = useStudioStore.getState()
+      const cast = carryCast(s.slots, s.activeId, scene, roles, true)
+      await recast.play(scene, { ...cast, signal, playing: true })
+      if (!signal.aborted && useStudioStore.getState().slots.some(m => m.exCamera || m.recast?.background)) {
+        s.setStage({ background: 'studio' })
+        s.setExport({ background: 'stage' })
+      }
+    } catch (error) {
+      if (!signal.aborted && (error as Error).name !== 'AbortError') setFailed(true)
+    }
+  }
   return <div className="character-pane">
-    <div className="target-switch actor-target">
-      {(['actor','motion'] as const).map(role=><button key={role} aria-pressed={target===role}
-        title={t(role==='actor'?'chooseBody':'chooseDriver')+' · '+label(slot[role])}
-        onClick={()=>useStudioStore.getState().updateUI({target:role})}>
-        <b>{t(role==='actor'?'actorA':'motionB')}</b><span>{label(slot[role])}</span>
-      </button>)}
-      <button className="use-actor-motion" title={t('useActorMotion')} aria-label={t('useActorMotion')}
-        onClick={()=>selectModel('motion',slot.actor)}>A → B</button>
-    </div>
-    <ActorList key={target+slot.id} inputRef={input} target={target} selected={slot[target]} part={target==='actor'?'actor':undefined}
-      locked={target==='actor'&&slot.randomLocks?.actor} choose={id=>selectModel(target,id)}/>
-    <ClipPicker key={slot.id+slot.motion}/>
+    {failed && <small role="alert">{l('playError')}</small>}
+    {catalog === null && <small role="alert">{l('catalogError')}</small>}
+    <ActorList key={slot.id} inputRef={input} target="actor" selected={slot.actor} part="actor"
+      locked={slot.randomLocks?.actor} quickMotion={quickMotion} choose={id => {
+        pending.current?.abort()
+        setFailed(false)
+        useStudioStore.getState().pickCharacter(id, catalog?.has(id))
+      }}/>
+    <ClipPicker key={slot.id+slot.motion} native={catalog?.get(motionSource(slot))} playScene={playScene}/>
   </div>
 }
 
@@ -574,12 +686,11 @@ export function LeftDrawer() {
         search.focus()
         search.select()
       } else {
-        const open = document.querySelector<HTMLButtonElement>('.rc-edit-shortcut, .rc-edit-cast[aria-expanded=false]')
-        if (open) {
-          open.click()
-          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.rc-work .cast-search input')?.focus())
+        if (ui.left === 'recast') {
+          setUI({ clipBrowser: slot.id })
+          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.rc-filters input[type=search]')?.focus())
         } else {
-          setUI({ left:'characters', leftOpen:true })
+          setUI({ left:'characters', leftOpen:true, clipsOpen:false })
           requestAnimationFrame(() => input.current?.focus())
         }
       }
@@ -611,6 +722,7 @@ export function LeftDrawer() {
             <PanelLeftClose size={16} />
           </IconButton>
         </div>
+        {local && (section === 'characters' || section === 'model' || section === 'ex') && <PairBar />}
         {local && tabs.length>0 && <div className="panel-tabs" role="group" aria-label={title}>
           {tabs.map(([key,name])=><button key={key} aria-pressed={section===key}
             onClick={()=>setUI(key==='joint'||key==='props' ? {left:key,recastBrowse:undefined} :

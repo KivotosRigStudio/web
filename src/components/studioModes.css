@@ -73,20 +73,51 @@ nav.studio-modes .studio-music::before {
 .gear-picker + .local-donor {margin-block:2px;color:var(--text-secondary)}
 .gear-picker + .local-donor:hover {color:var(--ink-accent)}
 .model-chooser .model-trigger[aria-expanded=true] {color:var(--ink-accent);border-color:var(--accent)}
-.character-pane .target-switch:has(.use-actor-motion) { grid-template-columns: repeat(2,minmax(0,1fr)) auto }
-.character-pane .target-switch .use-actor-motion { align-self:stretch; color:var(--ink-accent); font-size:12px; font-weight:700; white-space:nowrap; padding-inline:5px }
-.character-pane .target-switch .use-actor-motion:hover { background:var(--accent-soft) }
-.workspace:has(.topbar[data-integrated=true]) .weapon-options button { padding-inline:2px; font-size:11px }
-.topbar[data-integrated=true] .slot-pill { font-size:11px; padding-inline:6px }
 .topbar[data-integrated=true] .slot-controls .icon-button { flex:none }
-.library-panel .rc-work .target-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
-.motion-targets button:disabled { opacity:.84 }
-.motion-targets button:hover:not(:disabled) { color:var(--ink-accent) }
-.motion-targets .motion-actor { color:var(--ink-accent); background:var(--solid); border:1px solid var(--panel-border) }
-.motion-scope { display:flex; align-items:center; gap:4px }
-.motion-scope .motion-source { display:flex; align-items:center; flex:1; min-width:0; min-height:31px; padding:4px 7px; border-radius:8px; background:var(--accent-soft); color:var(--ink-accent); gap:7px }
-.motion-source b { font-size:11px; font-weight:500; color:var(--text-secondary) }
-.motion-source span { font-size:12px; flex:1; min-width:0; text-align:left; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.pair-bar {
+  display:flex; align-items:center; flex:none; min-width:0; gap:3px; container:pairing / inline-size;
+  margin:0 10px; padding:3px; border-radius:10px; background:var(--control);
+}
+.pair-bar :is(.pair-model,.pair-motion) {
+  flex:1; min-width:0; display:flex; align-items:center; justify-content:flex-start;
+  gap:6px; padding:5px; min-height:42px; border-radius:7px; text-align:left;
+}
+.pair-bar .pair-motion { flex:1.12 }
+.pair-bar button:hover { color:var(--ink-accent); background:var(--solid) }
+.pair-bar button > span:not(.picker-face) { min-width:0 }
+.pair-bar :is(strong,small) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; line-height:1.4 }
+.pair-bar strong { font-size:12px; font-weight:650 }
+.pair-bar small { font-size:11px; color:var(--text-secondary) }
+@container pairing (width < 282px) {
+  .pair-bar :is(.pair-model,.pair-motion) {
+    display:grid; grid-template-columns:20px minmax(0,1fr); gap:1px 4px;
+    padding:3px; align-content:center;
+  }
+  .pair-bar button > span:not(.picker-face) { display:contents }
+  .pair-bar .picker-face { grid-row:2; width:20px; height:20px; border-radius:5px }
+  .pair-bar small, .pair-bar .pair-seat {
+    grid-column:1/-1; grid-row:1; font-size:10.5px; line-height:1.4; white-space:nowrap
+  }
+  .pair-bar strong { grid-row:2 }
+}
+@container pairing (width < 334px) {
+  .pair-bar .pair-seat:not(:lang(zh)) .seat-name { display:none }
+  .pair-bar .pair-seat:not(:lang(zh))::after { content:' ' attr(data-slot) }
+}
+.pair-bar .icon-button { flex:none; width:26px; height:32px; color:var(--ink-accent) }
+:is(.pair-bar,.motion-source,.rc-person) .picker-face > .portrait { width:100%; height:100% }
+.motion-scope {
+  display:flex; align-items:center; min-width:0; max-width:65%;
+  background:var(--accent-soft); border-radius:8px; color:var(--ink-accent);
+}
+.motion-scope .motion-source {
+  display:flex; align-items:center; gap:6px; min-height:30px; min-width:0;
+  border-radius:8px; padding:3px 8px; font-size:12px;
+}
+.motion-source .picker-face { width:22px; height:22px }
+.motion-source span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.motion-scope .icon-button { color:inherit }
+.motion-scope button:hover { background:var(--panel-border) }
 nav.studio-modes svg { width: 16px; height: 16px }
 @media (max-width: 1470px) {
   .topbar[data-integrated=true] .guide-trigger span {display:none}
@@ -94,11 +125,8 @@ nav.studio-modes svg { width: 16px; height: 16px }
   nav.studio-modes a { padding: 0 8px }
 }
 @media (max-width: 1280px) {
-  .topbar[data-integrated=true] .brand h1,.studio-header .brand span,
-  .topbar[data-integrated=true] .slot-pills[data-multiple='true'] {display:none}
-  .topbar[data-integrated=true] .slot-pills[data-multiple='true']+.mobile-slot-select {display:inline-flex}
+  .topbar[data-integrated=true] .brand h1,.studio-header .brand span {display:none}
   .topbar[data-integrated=true] .slot-controls { max-width: 162px }
-  .topbar[data-integrated=true] .slot-controls .mobile-slot-select { width:46px; flex:none }
   .topbar[data-integrated=true] .export-button span {display:none}
   .topbar[data-integrated=true] nav.studio-modes a svg {display:none}
   nav.studio-modes a {padding:0 7px; gap:4px}
@@ -108,7 +136,6 @@ nav.studio-modes svg { width: 16px; height: 16px }
   .topbar[data-integrated=true] .mobile-lang-select { min-width:44px; padding-inline:5px }
   .topbar[data-integrated=true] nav.studio-modes a { padding-inline:5px }
   .topbar[data-integrated=true] nav.studio-modes .studio-music { padding-inline:5px }
-  .workspace:has(.topbar[data-integrated=true]) .weapon-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 /* On a phone the cast and export tools stay above the stage. The same mode
    links move to the bottom, including in the 3D player. */
@@ -122,7 +149,6 @@ nav.studio-modes svg { width: 16px; height: 16px }
     background:var(--panel-elevated); border-radius:13px;
   }
   .topbar[data-integrated=true] .topbar-brand,
-  .topbar[data-integrated=true] .slot-pills,
   .topbar[data-integrated=true] .guide-trigger span {display:none}
   .topbar[data-integrated=true] .mobile-inspector { display:inline-flex }
   .topbar[data-integrated=true] .topbar-actions {gap:1px}
@@ -138,9 +164,12 @@ nav.studio-modes svg { width: 16px; height: 16px }
     border:0;background:transparent;overflow-x:auto;scrollbar-width:none
   }
   .topbar[data-integrated=true] .slot-controls .icon-button {width:38px;height:42px;min-width:0}
-  .topbar[data-integrated=true] .slot-controls .mobile-slot-select {width:40px;min-width:0;height:40px;padding-inline:5px}
+  .topbar[data-integrated=true] .slot-controls .active-slot-select {flex:1;max-width:180px;height:40px;padding-inline:6px}
+  .library-panel > .pair-bar {margin:8px 9px 0}
+  .pair-bar :is(.pair-model,.pair-motion) {min-height:44px}
+  .pair-bar .icon-button {width:38px;height:42px}
+  .pair-bar strong {font-size:13px}
   .topbar[data-integrated=true] .slot-controls .icon-button svg {width:17px;height:17px}
-  .topbar[data-integrated=true] .slot-pill {width:100%;height:38px;padding:0 8px;font-size:13px}
   .topbar[data-integrated=true] nav.studio-modes a {height:42px;padding-inline:8px}
   .studio-header {gap:6px; padding:4px 8px}
   .studio-header nav.studio-modes svg {display:none}
@@ -149,8 +178,6 @@ nav.studio-modes svg { width: 16px; height: 16px }
 }
 @media (max-width: 900px) and (orientation: portrait), (max-width: 1180px) and (pointer: coarse) and (orientation: portrait) {
   .workspace > header.topbar[data-integrated=true] { grid-template-columns:minmax(0,1fr) auto; }
-  .topbar[data-integrated=true] .slot-pills[data-multiple=false] { display:flex;min-width:0; }
-  .topbar[data-integrated=true] .slot-pill>span {white-space:nowrap}
   .topbar[data-integrated=true] nav.studio-modes, .studio-header nav.studio-modes {
     position:fixed; z-index:10; bottom:max(6px,env(safe-area-inset-bottom));
     left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
@@ -193,12 +220,11 @@ nav.studio-modes svg { width: 16px; height: 16px }
   .studio-modes:has(.extra-mode[aria-current]) .mode-more {color:var(--ink-accent,var(--primary));background:var(--accent-soft,var(--pale))}
 }
 @media (max-width: 440px) and (orientation: portrait) {
-  /* A duet needs four slot controls, five actions and an extra link in an iframe. */
   .workspace > header.topbar[data-integrated=true] {gap:2px;--tool-size:min(40px,(100vw - 38px) / 9)}
   .workspace > header.topbar[data-integrated=true]:has(.window-link) {--tool-size:min(40px,(100vw - 38px) / 10)}
   .topbar[data-integrated=true] .topbar-actions :is(.icon-button,.primary,.guide-trigger,.mobile-lang-select),
-  .topbar[data-integrated=true] .slot-controls :is(.mobile-slot-select,.icon-button) {width:var(--tool-size)}
-  .topbar[data-integrated=true] .slot-controls .mobile-slot-select {padding-inline:2px}
+  .topbar[data-integrated=true] .slot-controls .icon-button {width:var(--tool-size)}
+  .topbar[data-integrated=true] .slot-controls .active-slot-select {padding-inline:4px;gap:2px}
 }
 @media (max-width: 700px) and (orientation:landscape) {
   .topbar[data-integrated=true] .topbar-actions :is(.icon-button,.primary,.guide-trigger,.mobile-lang-select) {width:36px}

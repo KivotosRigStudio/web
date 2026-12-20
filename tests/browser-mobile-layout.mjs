@@ -109,13 +109,14 @@ export async function checkMobileLayout() {
   checkRow(topbar, controls())
   checkRow(topbar, controls().filter(el => el.tagName !== 'IMG'), 32)
   for (let slots = 2; slots <= 4; slots++) {
-    await click(all('.slot-controls > .icon-button')[1])
-    const slot = one('.mobile-slot-select select')
+    await click(one('.slot-controls > .icon-button'))
+    const slot = one('.active-slot-select select')
     check(slot.options.length === slots, 'Slot count')
     checkRow(topbar, controls().filter(el => el.tagName !== 'IMG'), 32)
   }
-  await select(one('.mobile-slot-select select'), '1')
-  check(one('.mobile-slot-select .select-value').textContent === '1', 'Active slot')
+  await select(one('.active-slot-select select'), '1')
+  check(one('.active-slot-select select').value === '1' &&
+    one('.active-slot-select .select-value').textContent.startsWith('1 · '), 'Active slot')
   const theme = () => document.documentElement.dataset.theme
   let guides = 0
   for (const mode of ['light', 'dark']) {
@@ -127,7 +128,7 @@ export async function checkMobileLayout() {
       checkRow(topbar, controls().filter(el => el.tagName !== 'IMG'), 32)
       checkRow(one('.transport'), [...one('.transport').children])
       await click(one('.guide-trigger'))
-      check(all('.guide-tabs button').length === 13, 'Guide tab count')
+      check(all('.guide-tabs button').length === 16, 'Guide tab count')
       for (let step = 0; step < all('.guide-tabs button').length; step++) {
         await click(all('.guide-tabs button')[step])
         const modal = one('.guide-modal'), body = one('.guide-body')

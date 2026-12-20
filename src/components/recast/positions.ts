@@ -1,3 +1,18 @@
+import type { Slot } from '../../store/useStudioStore'
+import type { Label } from './labels'
+
+export function seatLabel(slot: Slot, index: number, l: (key: Label) => string) {
+  const track = slot.recast
+  const role = track?.role ?? ''
+  const side = track && screenSide(track.scene, role)
+  if (side) return l(side)
+  if (role === 'rider') return l('rider')
+  if (role === 'main') return l('main')
+  if (/^copy\d+$/.test(role)) return l('copy') + ' ' + role.slice(4)
+  if (/^partner\d+$/.test(role)) return l('partner') + ' ' + role.slice(7)
+  return index === 0 ? l('main') : l('partner') + ' ' + index
+}
+
 // Screen order in the front view differs from the motion bundle order.
 export const marks = new Map<string, readonly string[]>([
   ['group/racing', ['ch0380', 'ch0379']],

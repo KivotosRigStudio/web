@@ -18,9 +18,9 @@ Cast a Blue Archive student in another student’s scene. Choose the camera, mix
 
 ## Put Airi in Aru’s EX cut-in
 
-1. Open **Characters** and select **Actor A**. Search for Airi and choose her default outfit. Select **Motion source B** and pick Aru. The same picker now changes only the motion source.
-2. Open **EX**, choose **Keep cast** and select Aru’s cut-in. The example above opens at 1.2 seconds. Try **Original cast** to compare.
-3. Under **Adjust → Face and expressions**, enable expression sync. Choose C for both eyes and mouth. Turn off the shared donor and choose Hina for eyes and Aru for the mouth.
+1. Open **Characters**, search for Airi and select her default outfit. The row above the search box shows the model and motion source.
+2. Open **EX**, search for Aru and select her cut-in. Airi performs it. The link above opens at 1.2 seconds. Select **↺** at the end of the row to restore the original model or cast.
+3. Under **Adjust → Face and expressions**, enable expression sync. Choose **Borrow from** for both eyes and mouth. Turn off the shared donor and choose Hina for eyes and Aru for the mouth.
 4. Select **Original camera** and switch on the scene and effects. Pick a skill under **Battle transition**. Scrub across the cut-in and battle action to trim both on one timeline.
 
 Press `?` or select the book in the top bar for the 16-page guide. Choose a blue number or a note title to zoom in. Use **Full view** to return.
@@ -31,19 +31,19 @@ Press `?` or select the book in the top bar for the 16-page guide. Choose a blue
 
 | Goal | How to do it |
 | --- | --- |
-| Compare a pose | Choose B, pause with Space and change only A. The motion and playhead stay in place. A → B loads the actor’s own motions. |
+| Compare a pose | Select a clip or EX and press Space to pause. Select Model and choose another character to compare the same frame. On desktop, hover over a card and select Motion to change only the source. |
 | Find an outfit or a cut-in | Press `/` to search by name, outfit or ID. Combine school, outfit, character type and available assets in Filters. Show results and star a favorite. |
-| Browse before switching | In Motions, browse another character and narrow the list by category. Select a clip when you are ready to change the motion. |
+| Find a motion | Motions opens with the current source’s built-in clips, starting with EX cut-ins. Select the name to filter by a different character, or × to search all sources. Search by character or motion name and select a clip to play it. |
 | Borrow just a halo | Pick Mika under Halo for the active slot. Lock that row before randomizing. Body, head and weapon have their own selectors. You can also hide weapons and halos or adjust their fit. |
 | Fix a pose or change the look | Adjust controls body regions, root motion, physics, mirroring, bone mapping and attachments. Stage controls shading, outlines, lighting, shadows and the grid. |
 | Pick up a character | Select the formation pick-up motion. Drag the actor and release to put them down. Drag empty space to orbit. |
 
 ## Recast a group
 
-- **Lineup → Group victories**. Open Hina (Dress) and Ako (Dress). Choose Body for each slot in turn. Swap actors in the top bar to keep the positions and motions in their slots. Use plus and minus to manage regular slots.
+- **Lineup → Group victories**. Open Hina (Dress) and Ako (Dress). Under Adjust → Cast & parts, select each portrait and choose Body. The swap icon under another portrait exchanges performers while keeping positions and motions. Use + and × in the top bar to add and delete slots.
 - **Lineup → Custom**. Add one to four clips. Clips from the same shot or victory group can keep their original placement. Use Import to assign local `.joint.br` or `.glb` files to a group.
 - **Cafe**. Filter for group furniture and select the New Year table. Choose Aru as the lead, Akane as partner 1 and play the interaction. Drop a GLB, a ZIP furniture pack or a group of files into the import area.
-- **Furniture & props → Weapons & props**. Read a donor model’s meshes, choose a mesh group and the left-hand bone, then attach only the prop. Load the prop with motion B to use its matching pose.
+- **Furniture & props → Weapons & props**. Read a donor model’s meshes, choose a mesh group and the left-hand bone, then attach only the prop. Load the prop with its motion to use its matching pose.
 - **3D scenes**. Pause the full Control room scene at 2 seconds. Select Hoshino’s slot and pick Airi under Body. Hina stays in slot 2. Use Original camera to review the shot and Free camera to inspect the back. Open supported shots in Studio to fine-tune the rig.
 
 ![Control room with the original camera and both cast slots](public/guide/en/story.webp)
@@ -77,7 +77,7 @@ Open the address printed by Vite. Run `npm test` for the public tests. Build for
 
 ## Feedback, credits and license
 
-When [reporting an issue](https://github.com/KivotosRigStudio/web/issues), include your browser, actor A, motion B, clip and timestamp. For export issues, include format, size and frame rate. [Pull requests](https://github.com/KivotosRigStudio/web/pulls) are welcome. Keep personal details and game archives out of reports.
+When [reporting an issue](https://github.com/KivotosRigStudio/web/issues), include your browser, model, motion source, clip and timestamp. For export issues, include format, size and frame rate. [Pull requests](https://github.com/KivotosRigStudio/web/pulls) are welcome. Keep personal details and game archives out of reports.
 
 [bluearchive.wiki](https://bluearchive.wiki/wiki/Models) · [BlueArchiveModels](https://github.com/lihaohong6/BlueArchiveModels) · [MirahezeDevScripts](https://github.com/lihaohong6/MirahezeDevScripts) · [SD_archive](https://github.com/dxsworks/SD_archive)
 

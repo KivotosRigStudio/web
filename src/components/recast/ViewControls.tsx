@@ -10,7 +10,7 @@ import { useActiveSlot, useStudioStore, useText } from '../../store/useStudioSto
 import { IconButton, SelectBox } from '../shared'
 import { useLabels, type Label } from './labels'
 
-export function ViewControls({ report, edit }: { report: (message?: Label) => void; edit?: () => void }) {
+export function ViewControls({ report }: { report: (message?: Label) => void }) {
   const slot = useActiveSlot()
   const l = useLabels(), t = useText()
   const view = useStudioStore(s => s.camera.recastFocus)
@@ -93,7 +93,7 @@ export function ViewControls({ report, edit }: { report: (message?: Label) => vo
   return (
     <>
       {main?.recast && <div className="ex-controls">
-        <div className="cast-actions">
+        <div className="ex-actions">
           <button aria-pressed={!free&&!view&&!!main.exCamera} disabled={busy} onClick={()=>{
             if(!main.exCamera)void changeEx()
             else recast.frame()
@@ -115,13 +115,13 @@ export function ViewControls({ report, edit }: { report: (message?: Label) => vo
           {pair.battles.map((c,i)=><option key={c.name} value={c.name}>{t('linkBattle')} {i+1} · {c.duration.toFixed(1)} s</option>)}
         </SelectBox>}
         <details><summary>{t('exSound')}</summary>
-          <div className="cast-actions">
+          <div className="ex-actions">
             {(['original','target','off'] as const).map(key=><button key={key}
               disabled={key==='target'&&!exAudioPlan(main,useStudioStore.getState().timeline.duration)?.target}
               aria-pressed={(main.exAudio??defaultExAudio).voice===key}
               onClick={()=>recast.exAudio({voice:key})}>{({original:t('originalVoice'),target:t('recastVoice'),off:t('noVoice')})[key]}</button>)}
           </div>
-          <div className="cast-actions">
+          <div className="ex-actions">
             <button aria-pressed={(main.exAudio??defaultExAudio).sfx} onClick={()=>recast.exAudio({sfx:!(main.exAudio??defaultExAudio).sfx})}>{t('soundFx')}</button>
             <button aria-pressed={(main.exAudio??defaultExAudio).music!=='off'} onClick={()=>recast.exAudio({music:(main.exAudio??defaultExAudio).music==='off'?'Normal':'off'})}>{t('exMusic')}</button>
           </div>
@@ -143,10 +143,7 @@ export function ViewControls({ report, edit }: { report: (message?: Label) => vo
             <Image size={14} /><span>{t('background')}</span>
           </button>}
         </>}
-        {!source && !view && <b>{l('roles')}</b>}
-        {edit && !source && !view && <button className="rc-edit-shortcut" onClick={edit}>
-          <UserRound size={14}/>{t('recast')}
-        </button>}
+        {!source && !view && <b>{t('camera')}</b>}
         <IconButton label={l('full')} aria-pressed={view?.slot === slot.id && !view.face}
           disabled={busy} onClick={() => focus(false)}><UserRound size={15} /></IconButton>
         <IconButton label={l('face')} aria-pressed={view?.slot === slot.id && view.face}

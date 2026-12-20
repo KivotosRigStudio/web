@@ -9,6 +9,45 @@ import { jpMotionStudent } from '../src/engine/jpRoster.ts'
 test.beforeEach(() => useStudioStore.setState(useStudioStore.getInitialState(), true))
 const findSlot = (slots, id) => slots.find((slot) => slot.id === id)
 
+test('only the untouched solo preview follows model picks, even if a chosen clip has the default name', () => {
+  const s = useStudioStore.getState()
+  const pair = () => {
+    const slot = useStudioStore.getState().slots[0]
+    return [slot.actor, slot.motion, slot.clip]
+  }
+  s.pickCharacter('Airi')
+  s.pickCharacter('Hina')
+  assert.deepEqual(pair(), ['Hina', 'Hina', 'Cafe_Reaction'])
+  s.setClip('Cafe_Reaction')
+  s.setTimeline({ time: 1.25, duration: 3, playing: false })
+  s.pickCharacter('Aru')
+  assert.deepEqual(pair(), ['Aru', 'Hina', 'Cafe_Reaction'])
+  assert.deepEqual([useStudioStore.getState().timeline.time, useStudioStore.getState().timeline.playing], [1.25, false])
+  s.playModelDefault('Aru')
+  s.pickCharacter('Akane')
+  assert.deepEqual(pair(), ['Akane', 'Aru', 'Cafe_Reaction'])
+})
+
+test('a model without native clips cannot replace the current preview motion', () => {
+  const s = useStudioStore.getState()
+  s.pickCharacter('Kei (Prototype)', false)
+  const slot = useStudioStore.getState().slots[0]
+  assert.equal(slot.actor, 'Kei (Prototype)')
+  assert.equal(slot.motion, s.slots[0].motion)
+  assert.equal(slot.clip, s.slots[0].clip)
+})
+
+test('selecting a model in an ensemble changes only the active seat', () => {
+  const s = useStudioStore.getState()
+  s.addSlot()
+  const [lead, partner] = useStudioStore.getState().slots
+  s.pickCharacter('Airi')
+  const slots = useStudioStore.getState().slots
+  assert.equal(slots[0], lead)
+  assert.equal(slots[1].motion, partner.motion)
+  assert.equal(slots[1].actor, 'Airi')
+})
+
 test('recent selections require a successful draw of the selected model and part', () => {
   const s = useStudioStore.getState(), id = s.activeId
   const recent = () => useStudioStore.getState().recentPicks

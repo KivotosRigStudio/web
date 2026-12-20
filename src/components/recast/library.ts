@@ -35,12 +35,15 @@ function isCutin(id: string) {
       /cut-?in|timeline|-(op|ed)(-|$)|phase(change|transition)|epilogue|finishready|battleready/i.test(id))
 }
 
+export function isModelCutin(name: string) {
+  return /cut_?in/i.test(name) && (/exs|(?:^|_)ridingex\d|^JP (?:fx_)?ch\d+.*_cutin/i.test(name) || name === 'Cutin')
+}
+
 function modelCategory(id: string, clip?: { name: string; story?: string }): Category {
   if (clip?.story) return 'aliases'
   if (isCutin(id)) return 'cutins'
   const name = clip?.name ?? ''
-  if (import.meta.env?.LOCAL_PLAYER && /cut_?in/i.test(name) &&
-    (/exs|(?:^|_)ridingex\d|^JP (?:fx_)?ch\d+.*_cutin/i.test(name) || name === 'Cutin')) return 'nativeCutins'
+  if (import.meta.env?.LOCAL_PLAYER && isModelCutin(name)) return 'nativeCutins'
   return 'model'
 }
 
@@ -90,7 +93,12 @@ export async function loadEntries(category: Category, composing = false): Promis
       return named.concat(combos.filter(c=>!aliases.has(c.id)))
     }
     case 'nativeCutins':
-    case 'model': return (await listRecasts({ source: 'model' })).filter(m => modelCategory(m.id, m) === category)
+    case 'model': {
+      const entries = await listRecasts({ source: 'model' })
+      // The clip drawer lists the whole model. Cut-ins and story aliases also have dedicated filters.
+      if (category === 'model' && import.meta.env?.LOCAL_PLAYER) return entries
+      return entries.filter(m => modelCategory(m.id, m) === category)
+    }
     case 'formation':
     case 'idle': return (await listRecasts({ source: 'motion', kind: 'formation' }))
       .filter(m => /pickup$/i.test(m.name) === (category === 'formation'))
@@ -262,13 +270,14 @@ export function matches(cards: Card[], query: string, director = '') {
   return words.length ? cards.filter(card => words.every(word => card.search.includes(word))) : cards
 }
 
-/** Existing roles have priority over positions. Reusing a single actor
- * fills just one seat and leaves the rest available for the original cast. */
+/** EX roles belong to the destination shot. A former partner may now be the lead.
+ * Other ensembles retain named parts and their authored screen order. */
 export function carryCast(slots: Slot[], activeId: number, id: string, keys: string[], withParts = false) {
   const equipment: Record<string, CastEquipment> = {}
   const actors: Record<string, string> = {}, heads: Record<string, string> = {}
   const seats = screenOrder(id, keys, key => key)
-  const available = screenOrder(slots[0]?.recast?.scene ?? '', slots, slot => slot.recast?.role ?? '')
+  const ex = id.startsWith('ex/')
+  const available = ex ? [...slots] : screenOrder(slots[0]?.recast?.scene ?? '', slots, slot => slot.recast?.role ?? '')
   function take(key: string, index: number) {
     if (index < 0 || index >= available.length) return
     const [slot] = available.splice(index, 1)
@@ -283,7 +292,7 @@ export function carryCast(slots: Slot[], activeId: number, id: string, keys: str
   }
   if (seats.length === 1) take(seats[0], available.findIndex(s => s.id === activeId))
   else {
-    for (const k of seats) take(k, available.findIndex(s => s.recast?.role === k))
+    if (!ex) for (const k of seats) take(k, available.findIndex(s => s.recast?.role === k))
     for (const k of seats) if (!Object.hasOwn(actors, k)) take(k, 0)
   }
   return { actors, heads, ...(withParts && { equipment }) }

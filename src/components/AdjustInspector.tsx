@@ -1,6 +1,6 @@
-import { Crosshair, RotateCcw, ScanFace, Search, X } from 'lucide-react'
+import { Crosshair, RotateCcw, ScanFace, Search, UsersRound, X } from 'lucide-react'
 import { AxisSliders, ModelSelect } from './InteractionControls'
-import { WeaponControls, HaloControls, SceneOutliner } from './PropInspector'
+import { EmbeddedProps, SceneOutliner } from './PropInspector'
 import { lazy, Suspense, useState } from 'react'
 import {
   bodyParts,
@@ -15,10 +15,10 @@ import {
 import { useActiveSlot, useStudioStore, useText, type Slot, type SlotRuntime } from '../store/useStudioStore'
 import { activeClipName } from '../store/activeClip'
 import { exShot } from '../engine/ExSequence'
-const StudioCast = lazy(() => import('./recast/CastPicker').then(m=>({default:m.StudioCast})))
 import { filterCharacters, modelLabel } from '../services/wikiCatalog'
 import { IconButton, Portrait, SelectBox, Toggle, useModelLabel } from './shared'
 
+const CastPanel = lazy(() => import('./recast/CastPanel'))
 const sources: PartSource[] = ['motionB', 'actorA', 'rest']
 const sourceLabels = { motionB: 'motion', actorA: 'actor', rest: 'restLock' } as const
 const faceSources = { actorA: 'actor', motionB: 'motion', donorC: 'faceMotionC', auto: 'faceAuto' } as const
@@ -66,13 +66,15 @@ function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRunt
   const update = useStudioStore(s => s.setSlotRig)
   const label = useModelLabel()
   const phase = useStudioStore(activeClipName)
-  const shot = exShot(slot, runtime?.clips.find(clip => clip.name === slot.clip)?.duration)
-  if (!shot || phase !== slot.clip || shot.id !== slot.exCamera) {
-    return <p className="mixer-hint">{t('faceCutinOnly')}</p>
-  }
+  const shot = slot.jpEx && exShot(slot, runtime?.clips.find(clip => clip.name === slot.clip)?.duration)
   const { eyeSource, mouthSource, faceDonor, mouthDonor } = slot.rig
   const available = runtime?.status === 'ready' ? runtime.faceTextures : undefined
   const receivesFace = available?.actor?.receive
+  const blocked = slot.recast?.scene.startsWith('ex/') && slot.recast.role !== 'main' ? t('faceSupportOnly')
+    : slot.exBattle && phase === slot.exBattle ? t('faceBattleOnly')
+    : !slot.jpEx ? t('useFaceInEx')
+    : !shot || phase !== slot.clip || shot.id !== slot.exCamera ? t('faceCutinOnly')
+    : receivesFace === false ? t('faceNotSupported') : ''
   const failed = [
     available?.eyeFailed && t('eyeTextureSource')+' · '+label(faceDonor),
     available?.mouthFailed && t('mouthTextureSource')+' · '+label(mouthDonor??faceDonor),
@@ -81,8 +83,7 @@ function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRunt
   const shared = mouthDonor === undefined
   const usesC = eyes || mouth
   const names = import.meta.env.LOCAL_PLAYER ? { ...faceSources, donorC: 'donor' as const } : faceSources
-  const unavailable = receivesFace === false ||
-    (eyeSource === 'motionB' && available?.motion?.eyes === false) ||
+  const unavailable = (eyeSource === 'motionB' && available?.motion?.eyes === false) ||
     (mouthSource === 'motionB' && available?.motion?.mouth === false) ||
     (eyeSource === 'donorC' && available?.donor?.eyes === false) ||
     (mouth && available?.mouthDonor?.mouth === false)
@@ -91,7 +92,7 @@ function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRunt
     <>
       <label className="select-row" data-source={eyeSource}>
         {t('eyeTextureSource')}
-        <SelectBox value={eyeSource} displayLabel={t(names[eyeSource])} disabled={receivesFace === false}
+        <SelectBox value={eyeSource} displayLabel={t(names[eyeSource])} disabled={!!blocked}
           onChange={e => update(slot.id, { eyeSource: e.target.value as FaceTextureSource })}>
           <option value="actorA">{t('actor')}</option>
           <option value="motionB" disabled={available?.motion?.eyes === false}>{motionLabel(available?.motion?.eyes)}</option>
@@ -100,7 +101,7 @@ function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRunt
       </label>
       <label className="select-row" data-source={mouthSource}>
         {t('mouthTextureSource')}
-        <SelectBox value={mouthSource} displayLabel={t(names[mouthSource])} disabled={receivesFace === false}
+        <SelectBox value={mouthSource} displayLabel={t(names[mouthSource])} disabled={!!blocked}
           onChange={e => update(slot.id, { mouthSource: e.target.value as Slot['rig']['mouthSource'] })}>
           <option value="auto">{t('faceAuto')}</option>
           <option value="actorA">{t('actor')}</option>
@@ -108,7 +109,7 @@ function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRunt
           <option value="donorC">{t(names.donorC)}</option>
         </SelectBox>
       </label>
-      {usesC && (
+      {!blocked && usesC && (
         <>
           {import.meta.env.LOCAL_PLAYER ? <div className="face-donor">
             {eyes && mouth && <Toggle label={t('sharedFace')} checked={shared}
@@ -131,7 +132,7 @@ function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRunt
           </small>}
         </>
       )}
-      {unavailable && <p className="mixer-hint" role="status">{t(receivesFace===false?'faceNotSupported':'motionFaceUnavailable')}</p>}
+      {(blocked || unavailable) && <p className="mixer-hint" role="status">{blocked || t('motionFaceUnavailable')}</p>}
     </>
   )
 }
@@ -175,14 +176,12 @@ export function AdjustInspector() {
     ? rig.secondaryClip
     : (actorClips[0]?.name ?? '')
   const autoMappingLabel = t('autoMapping') + ' · ' + (auto(selected) ?? '—')
-  const [castOpen,setCastOpen]=useState(false)
   return (
     <div className="inspector-scroll adjust-inspector">
-      {import.meta.env.LOCAL_PLAYER && (!slot.recast || ui.left !== 'recast' || !ui.leftOpen) &&
-        <details className="control-section cast-section" onToggle={e=>setCastOpen(e.currentTarget.open)}>
-          <summary>{t('castEditor')}</summary>
-          {castOpen&&<Suspense fallback={<small>{t('castLoading')}</small>}><StudioCast/></Suspense>}
-        </details>}
+      <section className="control-section cast-section">
+        <h3><UsersRound />{t('castEditor')}</h3>
+        <Suspense fallback={<small>{t('castLoading')}</small>}><CastPanel/></Suspense>
+      </section>
       <section className="control-section face-controls">
         <h3><ScanFace />{t('faceControls')}</h3>
         <Toggle
@@ -190,10 +189,9 @@ export function AdjustInspector() {
           checked={rig.expressionSync}
           onChange={() => set({ expressionSync: !rig.expressionSync })}
         />
-        {slot.jpEx ? <FaceTextureControls slot={slot} runtime={runtime} /> : import.meta.env.LOCAL_PLAYER && <p className="mixer-hint">{t('useFaceInEx')}</p>}
+        <FaceTextureControls slot={slot} runtime={runtime} />
       </section>
-      <WeaponControls />
-      <HaloControls />
+      <EmbeddedProps />
       <section className="control-section">
         <h3>
           <Crosshair />

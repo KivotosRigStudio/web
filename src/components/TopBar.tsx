@@ -1,7 +1,7 @@
-import { ArrowLeftRight, BookOpen, Download, ExternalLink, Moon, Plus, SlidersHorizontal, Sun, X } from 'lucide-react'
+import { BookOpen, Download, ExternalLink, Moon, Plus, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { languages, type Language } from '../i18n'
-import { exchangeRoles } from '../services/recastStage'
-import { screenOrder } from './recast/positions'
+import { screenOrder, seatLabel } from './recast/positions'
+import { useLabels } from './recast/labels'
 import { freeSlotId, useStudioStore, useText } from '../store/useStudioStore'
 import { IconButton, SelectBox, useModelLabel } from './shared'
 import { StudioModes } from './StudioModes'
@@ -58,11 +58,9 @@ export function TopBar() {
   const scene = slots[0]?.recast?.scene
   const ordered = scene && slots.every(slot => slot.recast?.scene === scene)
     ? screenOrder(scene, slots, slot => slot.recast!.role) : slots
-  const duet = scene && slots.length === 2 && slots[1].recast?.scene === scene
-  const active = slots.find(slot => slot.id === activeId)
+  const active = slots.find(slot => slot.id === activeId)!
   const local = import.meta.env.LOCAL_PLAYER
-  const canSwap = active && !/^(jp:|local:motion:)/.test(active.motion) &&
-    (!active.recast || (slots.length === 1 && active.recast.scene.startsWith('model/')))
+  const l = useLabels()
   const wikiLabel = t(wiki === 'live' ? 'wikiLive' : wiki === 'offline' ? 'snapshot' : 'connecting')
   return (
     <header className="topbar glass" data-integrated={!!import.meta.env.LOCAL_PLAYER}>
@@ -82,44 +80,16 @@ export function TopBar() {
       </div>
       {import.meta.env.LOCAL_PLAYER && <StudioModes/>}
       <div className="slot-controls" role="group" aria-label={t('activeSlot')}>
-        <div className="slot-pills" data-multiple={slots.length > 1}>
-          {ordered.map((slot) => {
-            const actor = label(slot.actor)
-            const pair = local && (slot.actor === slot.motion || slot.recast && !slot.recast.nativeClip) ? actor : actor + ' ← ' + label(slot.motion)
-            return (
-              <button
-                key={slot.id}
-                className="slot-pill"
-                aria-pressed={slot.id === activeId}
-                aria-label={t('slot') + ' ' + slot.id + ' · ' + pair}
-                title={pair}
-                onClick={() => actions.focusSlot(slot.id)}
-              >
-                {slots.length === 1 ? <i /> : <b>{slot.id}</b>}
-                <span>{slots.length === 1 ? pair : actor}</span>
-                {slots.length > 1 && slot.actor !== slot.motion && <em className="slot-transfer" aria-hidden="true">←</em>}
-              </button>
-            )
-          })}
-        </div>
-        {slots.length > 1 && (
-          <SelectBox
-            className="mobile-slot-select"
-            aria-label={t('activeSlot')}
-            value={activeId}
-            displayLabel={String(activeId)}
-            onChange={(event) => actions.focusSlot(Number(event.target.value))}
-          >
-            {ordered.map(slot => (
-              <option key={slot.id} value={slot.id}>{slot.id} · {label(slot.actor)}</option>
-            ))}
-          </SelectBox>
-        )}
-        {(!local || duet || (canSwap && active.actor !== active.motion)) && <IconButton label={duet ? t('swapCast') : t('swap')}
-          disabled={!duet && !canSwap}
-          onClick={duet ? () => exchangeRoles(slots[0].id, slots[1].id) : actions.swap}>
-          <ArrowLeftRight size={15} />
-        </IconButton>}
+        <SelectBox className="active-slot-select" aria-label={t('activeSlot')} value={activeId}
+          title={t('slot')+' '+activeId+' · '+label(active.actor)}
+          displayLabel={activeId+' · '+label(active.actor)}
+          onChange={event => actions.focusSlot(Number(event.target.value))}>
+          {ordered.map((slot,index) => (
+            <option key={slot.id} value={slot.id}>
+              {t('slot')} {slot.id} · {slots.length>1&&seatLabel(slot,index,l)+' · '}{label(slot.actor)}
+            </option>
+          ))}
+        </SelectBox>
         <IconButton label={t('addSlot')} disabled={!canAdd} onClick={actions.addSlot}>
           <Plus size={15} />
         </IconButton>

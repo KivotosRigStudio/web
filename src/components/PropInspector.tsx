@@ -1,13 +1,12 @@
 import { embeddedPartVisible } from '../engine/EmbeddedPropDefaults'
 import type { ReactNode } from 'react'
-import { choosePartDonor, type BorrowedPart } from '../services/donorParts'
+import type { BorrowedPart } from '../services/donorParts'
 import { meshLabel } from '../i18n/meshLabels'
 import { Box, Crosshair, Layers3, RotateCcw, Trash2 } from 'lucide-react'
 import { identityTransform, type HaloSettings, type MountedProp, type WeaponSettings } from '../engine/PropTypes'
 import { useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
-import { AxisSliders, BoneSelect, ModelSelect } from './InteractionControls'
+import { AxisSliders, BoneSelect } from './InteractionControls'
 import { Toggle, IconButton, SelectBox, useModelLabel } from './shared'
-import { ActorButton } from './recast/ActorPicker'
 
 function MountedList() {
   const t = useText(),
@@ -105,89 +104,35 @@ function MountedList() {
   )
 }
 function SourceControls({
-  title, offsetLabel, value, defaultDonor, part, change, error, children,
+  offsetLabel, value, part, change, error, children,
 }: {
-  title: string
   offsetLabel: string
   value: HaloSettings
-  defaultDonor: string
   part: BorrowedPart
   change: (change: Partial<HaloSettings>) => void
   error?: string
   children?: ReactNode
 }) {
   const t = useText()
-  const registerFile = useStudioStore((s) => s.registerFile)
-  const models = useStudioStore(s => s.models)
-  const local = useStudioStore(s => s.localFiles)
-  const slot=useActiveSlot(), receiver=slot.actor
-  const integrated=import.meta.env.LOCAL_PLAYER
-  const selected=value.source==='donorC'?value.donor:value.source
-  const label=useModelLabel()
-  const sources={
-    actorA:t('followBody'), motionB:t('followMotion'), hidden:t('hide'),
-  }
-  function apply(id:string) {
-    if(id==='actorA'||id==='motionB'||id==='hidden') change({source:id})
-    else {
-      change({source:'donorC',donor:id})
-      useStudioStore.getState().remember(id,part)
-    }
-  }
   return (
-    <section className="control-section">
-      <h3 className="work-heading">{title}</h3>
-      {integrated ? <div className="model-chooser gear-picker">
-        <ActorButton target={'part-'+part} title={title} selected={selected} part={part}
-          choices={sources} locked={slot.randomLocks?.[part]} choose={apply}>
-          <span>{value.source==='donorC' ? t('donor')+' · '+label(value.donor) : sources[value.source]}</span>
-          <b>{t('changeSlot')}</b>
-        </ActorButton>
-      </div> : <div className="weapon-options">
-        {(
-          [
-            ['actorA', 'followBody'],
-            ['motionB', 'followMotion'],
-            ['donorC', 'donor'],
-            ['hidden', 'hide'],
-          ] as const
-        ).map(([source, key]) => (
-          <button
-            key={source}
-            data-source={source}
-            aria-pressed={value.source === source}
-            onClick={() => source === 'donorC'
-              ? change({ source, donor: choosePartDonor(part, [value.donor, defaultDonor, receiver], models, local) })
-              : change({ source })}
-          >
-            {t(key)}
-          </button>
-        ))}
-      </div>}
-      {(integrated || value.source === 'donorC') && (
-        <>
-          {!integrated && <>
-            <label className="field-label">{t('donorModel')}</label>
-            <ModelSelect label={t('donorModel')} part={part} value={value.donor} onChange={(donor) => change({ donor })} />
-          </>}
-          <label className="local-donor">
-            {t('openGlb')}
-            <input
-              type="file"
-              accept=".glb"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) apply(registerFile(file))
-                e.target.value = ''
-              }}
-            />
-          </label>
-          {error && <small role="alert">{error}</small>}
-        </>
-      )}
-      {value.source !== 'hidden' && (
-        <details className="disclosure grip-offset">
-          <summary>{offsetLabel}</summary>
+    <>
+      {value.source === 'donorC' && error && <small role="alert">{error}</small>}
+      <details className="disclosure grip-offset" data-part={part}>
+        <summary>{offsetLabel} · GLB</summary>
+        <label className="local-donor">
+          {t('openGlb')}
+          <input type="file" accept=".glb" onChange={e => {
+            const file = e.target.files?.[0]
+            if (file) {
+              const state = useStudioStore.getState()
+              const donor = state.registerFile(file)
+              change({ source: 'donorC', donor })
+              state.remember(donor, part)
+            }
+            e.target.value = ''
+          }}/>
+        </label>
+        {value.source !== 'hidden' && <>
           {children}
           <AxisSliders
             label={t('rootOffset')}
@@ -222,8 +167,30 @@ function SourceControls({
             <RotateCcw size={12} />
             {t('zeroOffset')}
           </button>
-        </details>
-      )}
+        </>}
+      </details>
+    </>
+  )
+}
+
+export function EmbeddedProps() {
+  const t = useText(), slot = useActiveSlot()
+  const runtime = useStudioStore(s => s.runtime[slot.id])
+  const s = useStudioStore.getState()
+  if (!runtime?.propGroups.length) return null
+  return (
+    <section className="control-section">
+      <h3 className="work-heading">
+        <Layers3 size={15} />
+        {t('embeddedProps')}
+      </h3>
+      {runtime?.propGroups.map((name, i) => {
+        const checked = embeddedPartVisible(slot, name, !!runtime.crossProps, !!runtime.propHeadwear?.has(name))
+        return (
+          <Toggle key={name} title={name} label={meshLabel(name, i, t)} checked={checked}
+            onChange={() => s.updateSlot(slot.id, { embedded: { ...slot.embedded, [name]: !checked } })} />
+        )
+      })}
     </section>
   )
 }
@@ -241,44 +208,25 @@ export function WeaponControls() {
     })
   }
   return (
-    <>
-      {!!runtime?.propGroups.length && (
-        <section className="control-section">
-          <h3 className="work-heading">
-            <Layers3 size={15} />
-            {t('embeddedProps')}
-          </h3>
-          {runtime?.propGroups.map((name, i) => {
-            const checked = embeddedPartVisible(slot, name, !!runtime.crossProps, !!runtime.propHeadwear?.has(name))
-            return (
-              <Toggle key={name} title={name} label={meshLabel(name, i, t)} checked={checked}
-                onChange={() => s.updateSlot(slot.id, { embedded: { ...slot.embedded, [name]: !checked } })} />
-            )
-          })}
-        </section>
-      )}
-      <SourceControls
-        part="weapon"
-        title={t('weaponSource')}
-        offsetLabel={t('gripOffset')}
-        value={w}
-        defaultDonor={slot.motion}
-        change={weapon}
-        error={runtime?.donorError ? t('propFailed') : undefined}
-      >
-        <label className="select-row">
-          {t('attachMode')}
-          <SelectBox
-            value={w.attach}
-            displayLabel={t(w.attach === 'weaponTrack' ? 'followWeapon' : 'snapHand')}
-            onChange={(e) => weapon({ attach: e.target.value as WeaponSettings['attach'] })}
-          >
-            <option value="weaponTrack">{t('followWeapon')}</option>
-            <option value="rightHand">{t('snapHand')}</option>
-          </SelectBox>
-        </label>
-      </SourceControls>
-    </>
+    <SourceControls
+      part="weapon"
+      offsetLabel={t('gripOffset')}
+      value={w}
+      change={weapon}
+      error={runtime?.donorError ? t('propFailed') : undefined}
+    >
+      <label className="select-row">
+        {t('attachMode')}
+        <SelectBox
+          value={w.attach}
+          displayLabel={t(w.attach === 'weaponTrack' ? 'followWeapon' : 'snapHand')}
+          onChange={(e) => weapon({ attach: e.target.value as WeaponSettings['attach'] })}
+        >
+          <option value="weaponTrack">{t('followWeapon')}</option>
+          <option value="rightHand">{t('snapHand')}</option>
+        </SelectBox>
+      </label>
+    </SourceControls>
   )
 }
 export function HaloControls() {
@@ -289,10 +237,8 @@ export function HaloControls() {
   return (
     <SourceControls
       part="halo"
-      title={t('haloSource')}
       offsetLabel={t('haloOffset')}
       value={slot.halo}
-      defaultDonor={slot.motion}
       change={(patch) => updateSlot(slot.id, { halo: { ...slot.halo, ...patch } })}
       error={failed ? t('haloFailed') : undefined}
     />
