@@ -18,7 +18,12 @@ export function jpAssetTest(name, run) {
 
 export async function readJpFixture(file) {
   const relative = file.replace(/^\.\//, '')
-  const published = relative.startsWith('ex-camera/')
+  if (relative.startsWith('ex-r98/')) {
+    const local = new URL('../public/' + relative, import.meta.url)
+    if (existsSync(local)) return readFile(local)
+    if (process.env.WEB_RUNTIME_DIR) return readFile(join(process.env.WEB_RUNTIME_DIR, relative))
+  }
+  const published = relative.startsWith('ex-r98/') ? 'web-r98/' + relative : relative.startsWith('ex-camera/')
     ? 'ex-camera/' + nativeGeometryPath(relative.slice('ex-camera/'.length), true)
     : relative
   if (remote) {

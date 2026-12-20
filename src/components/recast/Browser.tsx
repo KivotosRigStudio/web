@@ -1,9 +1,10 @@
 import { ChevronRight, Clapperboard, LoaderCircle, Play, Search, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useText } from '../../store/useStudioStore'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { hideNonBodyLabel } from '../../i18n/nativeActuation'
+import { useStudioStore, useText } from '../../store/useStudioStore'
 import { IconButton, PickerFace, SelectBox } from '../shared'
 import { useLabels } from './labels'
-import { sectionFor, sections, soloGroups, type Card, type Category } from './library'
+import { motionGroup, motionGroups, type MotionGroup, sectionFor, sections, soloGroups, type Card, type Category } from './library'
 
 export function SearchField({ value, actor, change }: {
   value: string; actor?: boolean; change: (value: string) => void
@@ -46,11 +47,21 @@ export function ReuseChoice({ keep, setKeep }: { keep: boolean; setKeep: (keep: 
 }
 
 interface BrowserProps {
+  sceneFilter?: ReactNode
+  dedicated?: boolean
   category: Category
   setCategory: (value: Category) => void
   query: string
   setQuery: (value: string) => void
   cards: Card[]
+  group?:MotionGroup
+  setGroup:(group:MotionGroup)=>void
+  source:string
+  clearSource:()=>void
+  resetSearch:()=>void
+  hideNonBody:boolean
+  setHideNonBody:(value:boolean)=>void
+  hasNonBody:boolean
   pick: (card: Card) => void
   current?: string
   busy?: string
@@ -64,11 +75,22 @@ interface BrowserProps {
 }
 
 const batch = 48
-export function Browser({ category, setCategory, query, setQuery, cards, pick, current, busy, status,
-  composing, keep, setKeep, scroll, chain, setChain }: BrowserProps) {
+export function Browser({ category, setCategory, query, setQuery, cards,
+  group, setGroup, source, clearSource, resetSearch, hideNonBody, setHideNonBody, hasNonBody, pick, current, busy, status, sceneFilter,
+  dedicated, composing, keep, setKeep, scroll, chain, setChain }: BrowserProps) {
   const l = useLabels(), t = useText()
+  const lang = useStudioStore(s => s.language)
+  const categoryName = (k: Category) => import.meta.env.LOCAL_PLAYER && !composing && k==='formation'
+    ? l('dragPickup') : k==='takes' && lang==='zh' ? '剧情单人动作' : l(k)
   const section = sectionFor(category)
-  const options = composing ? soloGroups : sections[section]
+  const localMotions=import.meta.env.LOCAL_PLAYER && !composing && !dedicated
+  const onlyBody=<label className="rc-body-only" title={hideNonBodyLabel(lang)}>
+    <input type="checkbox" aria-label={hideNonBodyLabel(lang)} checked={hideNonBody}
+      onChange={()=>setHideNonBody(!hideNonBody)}/>{t('bodyClipsOnly')}
+  </label>
+  const options: readonly Category[] = composing ? soloGroups : !import.meta.env.LOCAL_PLAYER ? sections[section] :
+    dedicated ? [] : ['model','nativeCutins','performances','aliases','character','formation','idle','joint','takes','cutins','game','gesture','field',
+      'undercover','npc','lobby','cafe','ride','battle']
   const [limit, setLimit] = useState(scroll.limit || batch)
   const list = useRef<HTMLDivElement>(null)
   const canChain = !composing && (category === 'joint' || section === 'actions') &&
@@ -86,22 +108,35 @@ export function Browser({ category, setCategory, query, setQuery, cards, pick, c
 
   return (
     <>
+      {category === 'nativeCutins' && <small className="rc-drag-hint">{l('nativeHint')}</small>}
       {category === 'formation' && !composing && <small className="rc-drag-hint">{l('dragHint')}</small>}
-      <div className="rc-filters">
+      <div className="rc-filters" data-motions={localMotions}>
+        {localMotions&&<div className="rc-filter">
+          <SearchField value={query} change={setQuery}/>
+          {!status&&<span className="counter" aria-live="polite">{cards.length}</span>}
+        </div>}
         <div className="rc-filter">
-          {options.length <= 3 &&
+          {options.length > 0 && options.length <= 4 &&
             <div className="rc-kinds" role="group" aria-label={l('category')}>
-              {options.map(k => <button key={k} aria-pressed={k === category}
+              {options.map(k => <button key={k} data-category={k} aria-pressed={k === category}
                 onClick={() => setCategory(k)}>{l(k)}</button>)}
             </div>}
-          <SelectBox className={options.length <= 3 ? 'rc-compact' : undefined}
-            aria-label={l('category')} displayLabel={l(category)} value={category}
+          {dedicated ? <SearchField value={query} change={setQuery}/> : <SelectBox className={options.length <= 4 ? 'rc-compact' : undefined}
+            aria-label={l('category')} displayLabel={categoryName(category)} value={category}
             onChange={e => setCategory(e.target.value as Category)}>
-            {options.map(k => <option key={k} value={k}>{l(k)}</option>)}
-          </SelectBox>
-          {!status && <span className="counter" aria-live="polite">{cards.length}</span>}
+            {options.map(k => <option key={k} value={k}>{categoryName(k)}</option>)}
+          </SelectBox>}
+          {localMotions && (hideNonBody || hasNonBody) && onlyBody}
+          {!localMotions && !status && <span className="counter" aria-live="polite">{cards.length}</span>}
         </div>
-        <SearchField value={query} change={setQuery} />
+        {sceneFilter}
+        {group&&<div className="motion-groups" role="group" aria-label={t('clipFilter')}>
+          {motionGroups.map(key=><button key={key} aria-pressed={key===group} onClick={()=>setGroup(key)}>{t(key)}</button>)}
+        </div>}
+        {!localMotions && (hideNonBody || hasNonBody) && <div className="rc-tools">
+          <button className="rc-link" aria-pressed={hideNonBody} onClick={() => setHideNonBody(!hideNonBody)}>{hideNonBodyLabel(lang)}</button>
+        </div>}
+        {!localMotions && !dedicated && <SearchField value={query} change={setQuery} />}
         {!composing && <div className="rc-tools">
           <ReuseChoice keep={keep} setKeep={setKeep} />
           {canChain && <button className="rc-link" aria-pressed={chain} onClick={() => setChain(!chain)}>
@@ -114,24 +149,28 @@ export function Browser({ category, setCategory, query, setQuery, cards, pick, c
         scroll.top = el.scrollTop
         if (limit < cards.length && el.scrollTop + el.clientHeight >= el.scrollHeight - 100) more()
       }}>
-        {cards.slice(0, limit).map(card => (
-          <button key={card.id} className="rc-entry" data-entry={card.id}
+        {cards.slice(0, limit).map((card,i) => <Fragment key={card.id}>
+          {group==='all'&&source&&(!i||motionGroup(card.name)!==motionGroup(cards[i-1].name))&&
+            <div className="motion-subhead">{t(motionGroup(card.name))}</div>}
+          <button className="rc-entry" data-entry={card.id} disabled={card.missingActor}
             aria-pressed={card.id === current} aria-busy={card.id === busy}
-            onClick={() => pick(card)} title={[card.title, card.subtitle, card.name].join(' · ')}>
-            <Preview card={card} />
+            onClick={() => pick(card)} title={[card.title, card.subtitle, card.name, card.id].filter(Boolean).join(' · ')}>
+            {(!source||!group)&&<Preview card={card} />}
             <span className="rc-identity">
               <strong>{card.title}</strong>
-              <small>{card.subtitle}</small>
+              {(!source||!group||card.nativeScope)&&<small>{card.subtitle}</small>}
             </span>
             <span className="rc-tail">
-              {card.id === busy ? <LoaderCircle className="spin" size={15} /> : composing ?
+              {card.missingActor ? null : card.id === busy ? <LoaderCircle className="spin" size={15} /> : composing ?
                 <ChevronRight size={14} /> : <Play size={13} />}
               {card.duration !== undefined && <time>{card.duration.toFixed(1)} s</time>}
             </span>
           </button>
-        ))}
+        </Fragment>)}
         {limit < cards.length && <button className="rc-link rc-more" onClick={more}>{l('more')}</button>}
-        {!cards.length && <p className="empty-state">{l('noResults')}</p>}
+        {!cards.length && (localMotions ? <div className="actor-empty" role="status">{t(source?'emptyActorSource':'noMatchingMotion')}
+          <button onClick={resetSearch}>{t('showAllClips')}</button>{source&&<button onClick={clearSource}>{t('clearActorSource')}</button>}
+        </div> : <p className="empty-state">{l('noResults')}</p>)}
       </div>}
     </>
   )

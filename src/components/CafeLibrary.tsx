@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Armchair, Coffee, Play } from 'lucide-react'
 import { cafeGroupFor, cafeGroups } from '../data/cafeFurnitureGroups'
 import { cafePresets } from '../data/cafePresets'
-import { cafeCamera, cafeName, cafePartnerTracks, loadCafeCatalog, loadCafeInteraction, loadCafePartners, type CafeEntry } from '../services/cafeCatalog'
+import { cafeCamera, cafeModelURL, cafeName, cafePartnerTracks, loadCafeCatalog, loadCafeInteraction, loadCafePartners, type CafeEntry } from '../services/cafeCatalog'
 import { mountFurniture, parseFurnitureFiles, type FurniturePack } from '../services/furniturePack'
 import { useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
 import { DropFiles, ModelSelect } from './InteractionControls'
 import { SelectBox, useModelLabel } from './shared'
 
+import { recastRole } from '../services/recastStage'
 import { jpStudent } from '../engine/jpRoster'
 
 type Slot = ReturnType<typeof useActiveSlot>
@@ -30,6 +31,55 @@ function removePartners(partners: Partner[]) {
   }
 }
 
+function FurniturePreview({ model, name }: { model:string; name:string }) {
+  const t = useText()
+  const [open, setOpen] = useState(false)
+  const [image, setImage] = useState<string|null>()
+  useEffect(() => {
+    if (!open || image !== undefined) return
+    const controller = new AbortController()
+    const render = async () => {
+      const { ModelLoader } = await import('../engine/ModelLoader')
+      const { Box3, Vector3, Scene, WebGLRenderer, OrthographicCamera } = await import('three')
+      const prop = await new ModelLoader(1).load(cafeModelURL(model).href, undefined, controller.signal)
+      try {
+        controller.signal.throwIfAborted()
+        prop.setShading('unlit')
+        const scene = new Scene()
+        scene.add(prop.root)
+        // Measure the silhouette from the preview angle before fitting the 3:2 frame.
+        scene.rotation.set(.45, -.6, 0)
+        scene.updateMatrixWorld(true)
+        const bounds = new Box3().setFromObject(prop.root, true)
+        const center = bounds.getCenter(new Vector3())
+        const size = bounds.getSize(new Vector3())
+        const half = Math.max(size.x / 1.5, size.y) * .56
+        if (!half) throw Error('empty_cafe_model')
+        const camera = new OrthographicCamera(-1.5*half, 1.5*half, half, -half, 0, size.z+2)
+        camera.position.set(center.x, center.y, bounds.max.z+1)
+        const renderer = new WebGLRenderer({ alpha:true, antialias:true })
+        try {
+          renderer.setSize(420, 280)
+          renderer.render(scene, camera)
+          setImage(renderer.domElement.toDataURL())
+        } finally {
+          renderer.dispose()
+          renderer.forceContextLoss()
+        }
+      } finally {
+        prop.dispose()
+      }
+    }
+    void render().catch(() => { if (!controller.signal.aborted) setImage(null) })
+    return () => controller.abort()
+  }, [open, model, image])
+  return <details className="furniture-preview" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>{t('furniturePreview')}</summary>
+    {image ? <img src={image} alt={name}/> :
+      <small role="status">{t(image === null ? 'cafeUnavailable' : 'loading')}</small>}
+  </details>
+}
+
 export function CafeLibrary({ hidden }: { hidden: boolean }) {
   const t = useText()
   const label = useModelLabel()
@@ -39,16 +89,19 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
   const runtime = runtimes[slot.id]
   const props = useStudioStore((s) => s.props)
   const [pickedStudent, setStudent] = useState<string | null>(null)
-  const student = pickedStudent ?? slot.actor
-  const [furniture, setFurniture] = useState('')
+  const slots = useStudioStore(s => s.slots)
+  const [kind, activeFurniture, activeVariant] = slot.recast?.scene.split('/') ?? []
+  const [furniture, setFurniture] = useState(() => kind === 'furniture' ? 'jp:' + activeFurniture : '')
   const language = useStudioStore((s) => s.language)
   const [catalog, setCatalog] = useState<CafeEntry[]>([])
   const [catalogStatus, setCatalogStatus] = useState<'idle' | 'loading' | 'error' | 'ready'>('idle')
   const [filter, setFilter] = useState('')
-  const [variant, setVariant] = useState(0)
+  const [variant, setVariant] = useState(() => kind === 'furniture' ? Number(activeVariant) : 0)
   const [multiOnly, setMultiOnly] = useState(false)
   const [cast, setCast] = useState<Record<string,string>>({})
   const request = useRef(0)
+  const currentPlay=useRef<AbortController|null>(null)
+  useEffect(()=>()=>{ ++request.current; currentPlay.current?.abort() },[])
   const catalogPacks = useRef(new Map<string, FurniturePack>())
   useEffect(() => { ++request.current; setNotice(null) }, [hidden, slot.id])
   function loadCatalog() {
@@ -83,12 +136,18 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
   const custom = packs.find((item) => item.id === furniture)
   const official = catalog.find((item) => 'jp:' + item.id === furniture)
   const clipChoice = official?.motions[variant]
+  const staged = import.meta.env.LOCAL_PLAYER && official && clipChoice
+    ? slots.filter(s => s.recast?.scene === 'furniture/' + official.id + '/' + variant) : []
+  const lead = staged.find(s => s.recast?.role === 'main')
+  const student = lead?.actor ?? pickedStudent ?? slot.actor
   const counts = useMemo(() => new Map(catalog.map(entry => [entry.id,
     entry.motions.map(m => 1 + cafePartnerTracks(entry, m).size)])), [catalog])
-  const party = official && clipChoice ? [...cafePartnerTracks(official, clipChoice)].map(([key, parts]) => {
+  const party = official && clipChoice ? [...cafePartnerTracks(official, clipChoice)].map(([key, parts], i) => {
     const original = jpStudent(String(parts[0].motion.student))?.studio ?? ''
-    return { key, original, actor: cast[key] ?? original, windows: parts.map(p => [p.at, p.at + p.duration] as const) }
+    const member = staged.find(s => s.recast?.role === 'partner' + (i + 1))
+    return { key, original, member, actor: member?.actor ?? cast[key] ?? original, windows: parts.map(p => [p.at, p.at + p.duration] as const) }
   }) : []
+  const live = lead && party.every(p => p.member)
   function chooseFurniture(id: string, multi = multiOnly) {
     ++request.current
     setFurniture(id)
@@ -100,13 +159,25 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
   }
   function choosePartner(key: string, actor: string) {
     ++request.current
+    const member = party.find(p => p.key === key)?.member
+    if (member) recastRole(member.id, actor)
     setCast(previous => ({ ...previous, [key]: actor }))
     setNotice(null)
     setLast(null)
   }
+  function resetPartners() {
+    ++request.current
+    for (const { member, original } of party) {
+      if (member && original && member.actor !== original) recastRole(member.id, original)
+    }
+    setCast({})
+    setNotice(null)
+    setLast(null)
+  }
   const query = filter.trim().toLocaleLowerCase()
-  const shown = catalog.filter((item) => (!multiOnly || counts.get(item.id)?.some(n => n > 1)) && (item === official || !query ||
-    [item.id, ...Object.values(item.names)].some((name) => name.toLocaleLowerCase().includes(query))))
+  const shown = catalog.filter((item) => (!multiOnly || counts.get(item.id)?.some(n => n > 1)) && (!query ||
+    [item.id, cafeName(item, language), ...Object.values(item.names)].some((name) => name.toLocaleLowerCase().includes(query))))
+  const outside = official && !shown.includes(official)
   const isPreview = last && slot.actor === last.student && slot.motion === last.motion && slot.clip === last.clip
   const propStatus = last?.propId ? props.find((p) => p.id === last.propId)?.status : 'ready'
   const unavailable = last && isPreview && (last.partners?.some((p) => runtimes[p.id]?.status === 'error') || runtime?.status === 'error' || propStatus === 'error'
@@ -121,7 +192,9 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
     state.setTimeline({ playing: true })
   }, [hidden, last, ready])
   const variantLabel = (m: NonNullable<typeof clipChoice>) =>
-    official!.motions.filter((item) => item.clip === m.clip).length > 1
+    import.meta.env.LOCAL_PLAYER
+      ? (label(jpStudent(String(m.student))?.studio??student)+' · '+t('interact')+' '+(official!.motions.indexOf(m)+1)+' · '+m.duration.toFixed(1)+' s')
+      : official!.motions.filter((item) => item.clip === m.clip).length > 1
       ? m.clip + ' · ' + m.start.toFixed(2) + ' s'
       : m.clip
 
@@ -150,9 +223,27 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
 
   async function play() {
     if (!student || (!preset && !custom && !clipChoice)) return
+    currentPlay.current?.abort()
     const token = ++request.current
     let partners: Awaited<ReturnType<typeof loadCafePartners>> = []
     let pack = custom?.pack
+    if (import.meta.env.LOCAL_PLAYER && official && clipChoice) {
+      const controller=new AbortController()
+      currentPlay.current=controller
+      setNotice('loading')
+      try {
+        const {playFurniture}=await import('../services/recastExisting')
+        if(token!==request.current)return
+        const actors:Record<string,string>={main:student}
+        party.forEach((p,i)=>{if(p.actor)actors['partner'+(i+1)]=p.actor})
+        await playFurniture(official.id,variant,{actors,signal:controller.signal})
+        setLast(null)
+        setNotice(null)
+      } catch {
+        if(!controller.signal.aborted && token===request.current)setNotice('cafeUnavailable')
+      }
+      return
+    }
     if (official && clipChoice) {
       const key = official.id + ':' + variant + ':' + language
       setNotice('loading')
@@ -229,16 +320,24 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
 
   return (
     <div className="work-scroll cafe-library" hidden={hidden}>
-      <h3 className="work-heading"><Coffee size={15} />{t('cafe')}</h3>
-      <p className="mixer-hint">{t('cafeIntro')}</p>
+      {!import.meta.env.LOCAL_PLAYER && <>
+        <h3 className="work-heading"><Coffee size={15} />{t('cafe')}</h3>
+        <p className="mixer-hint">{t('cafeIntro')}</p>
+      </>}
       <span className="field-label">{t('cafeStudent')}</span>
-      <ModelSelect label={t('cafeStudent')} value={student} onChange={(value) => { ++request.current; setStudent(value); setLast(null); setNotice(null) }} />
+      <ModelSelect target="cafe-lead" label={t('cafeStudent')} value={student} onChange={value => {
+        ++request.current
+        if (lead) recastRole(lead.id, value)
+        setStudent(value)
+        setLast(null)
+        setNotice(null)
+      }} />
       {catalogStatus === 'loading' && <small role="status">{t('loading')}</small>}
       {catalogStatus === 'error' && <button type="button" onClick={loadCatalog}>{t('cafeCatalogRetry')}</button>}
       {catalogStatus === 'ready' && <>
         <label className="field-label" htmlFor="cafe-search">{t('cafeSearch')}</label>
         <input id="cafe-search" type="search" value={filter} placeholder={t('cafeSearch')} onChange={(e) => setFilter(e.target.value)} />
-        <small>{t('cafeCatalog')} · {catalog.filter((item) => item.motions.length).length} / {catalog.length}</small>
+        <small>{t('cafeCatalog')} · {shown.length} / {catalog.length}</small>
       </>}
       {catalogStatus === 'ready' && <label className="cafe-multi">
         <input type="checkbox" checked={multiOnly} onChange={e => {
@@ -256,6 +355,7 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
         onChange={event => chooseFurniture(event.target.value)}
       >
         <option value="">{t('choose')}</option>
+        {outside && <option hidden value={furniture}>{cafeName(official, language)}</option>}
         {cafeGroups.map((group) => {
           const presets = multiOnly ? [] : available.filter((item) =>
             (item.label === 'cafeMahjong' ? 'cafeGroupTable' : 'cafeGroupMusic') === group &&
@@ -271,7 +371,10 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
         })}
         {!multiOnly && packs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </SelectBox>
-      {preset && <small>{t('motion')} · {label(preset.donor)} · {preset.clip}</small>}
+      {import.meta.env.LOCAL_PLAYER && official?.model && <FurniturePreview key={official.model}
+        model={official.model} name={cafeName(official, language)}/>}
+      {outside && <small role="status">{t('outsideFilter')}</small>}
+      {preset && <small title={preset.clip}>{t('motion')} · {label(preset.donor)}</small>}
       {official && !clipChoice && <small role="status">{t('cafeMissingMotion')}</small>}
       {clipChoice && <small>{t(clipChoice.furnitureClip ? 'cafeAnimatedPreview' : 'cafePreviewScope')}</small>}
       {official && official.motions.length > 1 && <SelectBox
@@ -281,16 +384,20 @@ export function CafeLibrary({ hidden }: { hidden: boolean }) {
       </SelectBox>}
       {party.length > 0 && <div className="cafe-party">
         <div className="cafe-party-title"><strong>{t('cafeMulti')} · ×{party.length + 1}</strong>
-          <button type="button" disabled={!Object.keys(cast).length} onClick={() => { ++request.current; setCast({}); setNotice(null); setLast(null) }}>
+          <button type="button" disabled={!party.some(p => p.actor !== p.original)} onClick={resetPartners}>
             {t('cafeResetPartners')}
           </button>
         </div>
         {party.map(({ key, actor, original }, i) => <div key={key} className="cafe-partner">
           <div><span>{t('cafePartner')} {i + 1}</span><small>{t('motion')} · {label(original)}</small></div>
-          <ModelSelect value={actor} label={t('cafePartner') + ' ' + (i + 1)}
+          <ModelSelect target={'cafe-partner-'+i} value={actor} label={t('cafePartner') + ' ' + (i + 1)}
             onChange={id => choosePartner(key, id)} />
         </div>)}
       </div>}
+      {import.meta.env.LOCAL_PLAYER && official && clipChoice && <small>
+        {t('originalActor')} · {label(jpStudent(String(clipChoice.student))?.studio??student)}<br/>
+        {t(live ? 'castApplied' : 'castPending')}
+      </small>}
       <div className="asset-actions">
         <button type="button" disabled={!student || (!preset && !custom && !clipChoice) || notice === 'loading'} onClick={() => void play()}>
           <Play size={14} />{t('cafePlay')}

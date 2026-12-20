@@ -14,6 +14,7 @@ import { HaloControls } from '../src/components/PropInspector.tsx'
 import { CropOverlay } from '../src/components/CropOverlay.tsx'
 import { useStudioStore as store } from '../src/store/useStudioStore.ts'
 import { languages, translate } from '../src/i18n/index.ts'
+import { matchingActors, emptyActorFilters } from '../src/services/catalogSearch.ts'
 import { extraOutfitTags, filterCharacters, snapshotModels } from '../src/services/wikiCatalog.ts'
 
 test('the guide shortcut toggles inside the guide, and respects editors, modifiers and other open dialogs', () => {
@@ -68,7 +69,10 @@ test('all localized guide steps render their image, shortcuts, arrows and final 
   t.after(() => {
     snapshot.language = original
   })
-  const pages = ['casting', 'ex', 'story', 'recast', 'victory', 'lineup', 'face', 'cafe', 'pickup', 'props', 'joint', 'mobile', 'export']
+  const pages = [
+    'casting', 'filters', 'motion', 'recast', 'ex', 'face', 'victory', 'lineup',
+    'joint', 'cafe', 'props', 'pickup', 'story', 'music', 'mobile', 'export',
+  ]
   const seen = new Set()
   for (const lang of languages) {
     snapshot.language = lang
@@ -123,6 +127,17 @@ test('a narrow crop overlay has a nonnegative label width', (t) => {
   })
   snapshot.viewport = { ...original, safe: { x: 0, y: 0, width: 6, height: 6 } }
   assert.match(renderToStaticMarkup(createElement(CropOverlay)), /max-width:0(?:px)?(?:;|")/)
+})
+
+test('actor filters combine schools, outfits, types and required resources while retaining model aliases', () => {
+  const filters = { schools: ['gehenna'], outfits: ['Dress', 'Swimsuit'], types: ['student'], abilities: ['ex', 'weapon', 'halo'] }
+  const ids = (query, facets = filters) => matchingActors(snapshotModels, query, facets).map(model => model.id)
+  assert.deepEqual(ids('日奈'), ['Hina (Dress)', 'Hina (Swimsuit)'])
+  for (const alias of ['Hina (Dress)', 'CH0230', '10086']) assert.deepEqual(ids(alias), ['Hina (Dress)'])
+  assert.deepEqual(ids('日奈', { ...filters, types: ['npc'] }), [])
+  assert.deepEqual(ids('日奈', { ...filters, schools: ['millennium'] }), [])
+  assert.equal(ids('日奈', emptyActorFilters)[0], 'Hina')
+  assert.ok(ids('', { ...emptyActorFilters, abilities: ['weapon', 'halo'] }).length < ids('', emptyActorFilters).length)
 })
 
 test('outfit chip options omit numeric disambiguators while search keeps both Shun variants', () => {

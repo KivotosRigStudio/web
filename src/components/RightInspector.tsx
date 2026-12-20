@@ -104,6 +104,8 @@ function StageControls() {
   return (
     <div className="inspector-scroll">
       <Section title={t('appearance')} icon={<Layers />}>
+        {import.meta.env.LOCAL_PLAYER && <Toggle label={t('originalLight')} checked={!!stage.original}
+          onChange={() => set({original: !stage.original, anime:false, shading:'unlit'})}/>}
         <div className="field-label">{t('shading')}</div>
         <div className="shade-options">
           {(
@@ -116,14 +118,14 @@ function StageControls() {
             <button
               className="whitespace-nowrap"
               key={key}
-              aria-pressed={!(stage.anime && available) && stage.shading === key}
-              onClick={() => set({ shading: key, anime: false })}
+              aria-pressed={!stage.original && !(stage.anime && available) && stage.shading === key}
+              onClick={() => set({ shading: key, anime: false, original:false })}
             >
               <Icon size={15} />
               {t(key)}
             </button>
           ))}
-          <button disabled={!available} title={t('animeScope')} aria-pressed={!!stage.anime && available} onClick={() => set({ anime: true })}>
+          <button disabled={!available} title={t('animeScope')} aria-pressed={!!stage.anime && available} onClick={() => set({ anime: true, original:false })}>
             <Sun size={15} />{t('animeDay')}
           </button>
         </div>
@@ -154,7 +156,7 @@ function StageControls() {
           checked={stage.outline}
           onChange={() => set({ outline: !stage.outline })}
         />
-        {stage.outline && (
+        {stage.outline && !stage.original && (
           <div className="outline-details">
             <label className="slider-row">
               <span>{t('width')}</span>

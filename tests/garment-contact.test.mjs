@@ -105,6 +105,30 @@ test('a swinging layer crossing farther than its thickness retains its authored 
   assert.ok(posed[3].y + surfaceOffset(contact, 3, v()).y >= 0.004 - 1e-6)
 })
 
+test('a contact at the interpolated face survives outside the current face bounds and repeated bins', () => {
+  const { contact, posed } = layered()
+  posed[3].y = .012
+  contact.prepare(false, 1)
+  const restore = contact.checkpoint()
+  for (let i = 0; i < 3; i++) posed[i].x += .19
+  posed[3].set(.105, -.016, 0)
+  assert.ok(posed[3].x < Math.min(posed[0].x, posed[1].x, posed[2].x))
+  const packet = contact.prepare(false, 1).slice()
+  assert.ok(posed[3].y + surfaceOffset(contact, 3, v()).y >= .004 - 1e-6)
+  restore()
+  assert.deepEqual(contact.prepare(false, 1), packet)
+})
+
+test('the current-plane bound includes exact edge contacts', () => {
+  const { contact, posed } = layered()
+  posed[3].set(posed[1].x, .002, posed[1].z)
+  contact.prepare(false, 1)
+  const shift = surfaceOffset(contact, 3, v())
+  assert.ok(Math.abs(posed[3].y + shift.y - .004) < 1e-6)
+  assert.equal(shift.x, 0)
+  assert.equal(shift.z, 0)
+})
+
 test('a sparse imported skirt resolves a leg through the middle of a face and preserves its waist', () => {
   const pelvis = new Group()
   pelvis.name = 'Bip001_Pelvis'

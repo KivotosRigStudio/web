@@ -87,11 +87,11 @@ test('EX starts the camera with the motion but never loads effects for an invali
   t.mock.method(globalThis, 'fetch', async url => {
     requested.push(String(url))
     if (String(url).includes('jp-ex/')) return new Promise(resolve => { finishMotion = resolve })
-    return new Response(new Uint8Array((Math.round(clip.shot.duration * clip.shot.fps) + 1) * 32))
+    return Response.json({base: [], parents: []})
   })
   const pending = selectJpEx(useStudioStore.getState().activeId, student, clip, new AbortController().signal)
   assert.equal(requested.length, 2)
-  assert.ok(requested.some(url => url.endsWith('/' + clip.shot.id + '.bin')))
+  assert.ok(requested.some(url => url.endsWith('/ex-r98/camera/' + clip.shot.id + '.json.gz')))
   finishMotion(new Response('missing', { status: 404 }))
   await assert.rejects(pending, /jpExLoadFailed/)
   assert.equal(requested.length, 2)

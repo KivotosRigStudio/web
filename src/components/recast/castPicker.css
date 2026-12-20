@@ -1,0 +1,32 @@
+.cast-section summary { font-weight:650; cursor:pointer; color:var(--ink-accent); padding:6px 0 }
+.cast-picker {
+  --pick-bg:var(--control,#eff5fc);
+  --pick-blue:var(--ink-accent,#0078cb);
+  --pick-pale:var(--accent-soft,#dff2ff);
+  display:flex; flex-direction:column; gap:7px; padding:0; margin:4px 0;
+  border:0; font: 500 12px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif; min-width:0
+}
+.cast-picker button {display:inline-flex; align-items:center; justify-content:center;
+  border:0; border-radius:7px; min-height:28px; padding:3px 6px; gap:3px; cursor:pointer;
+  font-size:12px; line-height:1.4; color:var(--text-secondary,#435f7f)}
+.cast-picker :is(button[aria-pressed=true],button:hover) {
+  color:var(--pick-blue,#0077c8); background:var(--pick-pale,#e1f3ff)
+}
+.cast-picker svg {width:15px; height:15px}
+.cast-picker small {font-size:12px; color:var(--accent-amber,#9b5900)}
+.cast-actions {display:flex; align-items:center; gap:3px}
+.cast-actions button {flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; background:var(--pick-bg); min-height:28px; border-radius:7px; color:var(--ink-accent,var(--primary))}
+.cast-fields {display:grid; gap:4px}
+.cast-row {display:flex; align-items:center; gap:1px; padding:2px; border:1px solid var(--panel-border,var(--line)); border-radius:9px}
+.cast-picker .cast-row button {width:25px; height:29px; padding:3px; flex:none; background:none; color:var(--text-secondary,var(--muted))}
+.cast-picker .cast-row .cast-pick {width:auto; flex:1; min-width:0; padding-inline:6px 2px; gap:7px; justify-content:start}
+.cast-picker .cast-pick b {font-size:11px; flex:none}
+.cast-picker .cast-pick span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; flex:1; color:var(--text-primary,var(--ink))}
+.cast-picker .cast-pick svg {width:12px; flex:none}
+.cast-picker .cast-row button:is([aria-expanded=true],[aria-pressed=true],:hover) {background:var(--accent-soft,var(--pale)); color:var(--ink-accent,var(--primary))}
+.cast-picker .cast-row[data-locked=true] {border-color:color-mix(in srgb,var(--ink-accent,var(--primary)) 45%,transparent)}
+.cast-picker .cast-row button:disabled {opacity:.4}
+.rc-work .cast-actions button {padding:4px 5px; font-size:12px; background:var(--control)}
+.rc-work .cast-actions button:is([aria-pressed=true],:hover) {background:var(--accent-soft); color:var(--ink-accent)}
+.cast-picker[disabled] {opacity:.65}
+.cast-picker[disabled] button {cursor:wait}

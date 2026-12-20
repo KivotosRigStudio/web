@@ -1,3 +1,4 @@
+import { nativeFixtureRoot } from './recast-local-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -39,6 +40,50 @@ function pack(change = () => {}) {
   size.writeUInt32LE(json.byteLength + padding.byteLength)
   return Uint8Array.from(Buffer.concat([size, json, padding, ...body])).buffer
 }
+
+test('baked particle atlas follows seeking, including a gap and a full-screen fade', () => {
+  const stage = new RecastBackground()
+  const source = { ...parseBackground(pack((data, array) => {
+    data.sky = null
+    delete data.panorama
+    data.items = []
+    data.particles = [{ mesh: 0, file: stem + '.webp', maskRed: true,
+      samples: array([0,0,0,0,1,0,1,1,1,.25, 2,0,0,0,1,0,0,0,0,1]),
+      basis: array([1,0,0,0,1,0,0,0,1, 1,0,0,0,1,0,0,0,1]),
+      uvFrames: array([.5,1,0,0, .5,1,.5,0]) }]
+  }), 1), images: new Map() }
+  stage.sync(source, 1, true)
+  const layer = stage.group.children[0].children[0]
+  const rect = layer.geometry.getAttribute('atlasRect')
+  assert.equal(rect.getZ(0), .5)
+  assert.equal(layer.geometry.getAttribute('tint').getW(0), 1)
+  stage.sync(source, .5, true)
+  assert.equal(layer.visible, false)
+  stage.sync(source, 0, true)
+  assert.equal(rect.getZ(0), 0)
+  assert.equal(layer.geometry.getAttribute('tint').getW(0), .25)
+  stage.dispose()
+})
+
+test('story volumes combine static and animated weights in priority order, including zero on a reverse seek', () => {
+  const stage = new RecastBackground()
+  const source = { ...parseBackground(pack(data => {
+    data.items = []
+    data.post = [
+      { kind: 'bloom', active: [[0, 3]], weight: .5, params: { intensity: .8 } },
+      { kind: 'bloom', active: [[0, 3]], weightKeys: [[0, 0], [2, 1]], params: { intensity: 1 } },
+      { kind: 'motion', active: [[0, 3]], weightKeys: [[0, 0], [1, .5]], params: { intensity: .6 } },
+    ]
+  }), 1), images: new Map() }
+  stage.sync(source, 1, true)
+  assert.equal(stage.cameraPost(true).bloom.intensity, 1)
+  stage.sync(source, .5, true)
+  assert.equal(stage.cameraPost(true).bloom.intensity, .7)
+  assert.equal(stage.cameraPost(true).motion.intensity, .3)
+  stage.sync(source, 0, true)
+  assert.deepEqual(stage.cameraPost(true), { bloom: { intensity: .4 } })
+  stage.dispose()
+})
 
 test('stage seek switches once at a cut, supports reverse, hides and releases shared resources', () => {
   const source = { ...parseBackground(pack(), 1), images: new Map() }
@@ -183,7 +228,7 @@ test('only oversized donor rigs trigger stage scaling and a held pre-roll never 
   assert.equal(activePart([part], 1.8, 2).time, .4)
 })
 
-const base = 'public/jp-recast/'
+const base = nativeFixtureRoot
 test('every installed story has a readable, complete set, pair placements use the authored origin', {
   skip: !existsSync(base + 'index.json') && 'supply a local jp-recast bake',
 }, async () => {

@@ -1,10 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardsFor, carryCast, categoryFor, loadEntries, matches, sections, sectionFor, soloGroups } from '../src/components/recast/library.ts'
+import { cardsFor, carryCast, categoryFor, loadEntries, matches, motionGroup, inMotionGroup, sections, sectionFor, soloGroups } from '../src/components/recast/library.ts'
 import { screenOrder, screenSide } from '../src/components/recast/positions.ts'
 import { newProp } from '../src/engine/PropTypes.ts'
+import { roleSlot, stagePerformance } from '../src/services/recastStage.ts'
 import { setStoryView } from '../src/services/recastStory.ts'
 import { createSlot, initialRuntime, useStudioStore as store } from '../src/store/useStudioStore.ts'
+
+test('action categories keep context for idle and skill phases, including the common shortcuts', () => {
+  assert.equal(motionGroup('Cafe_Idle'), 'motionDaily')
+  assert.equal(motionGroup('Normal_Attack'), 'motionBattle')
+  assert.equal(motionGroup('Exs_01_Idle'), 'motionSkill')
+  assert.equal(motionGroup('Band_Keyboard'), 'motionOther')
+  assert.equal(inMotionGroup('Cafe_Idle', 'motionCommon'), true)
+  assert.equal(inMotionGroup('Cafe_Idle', 'motionBattle'), false)
+  assert.equal(inMotionGroup('Band_Keyboard', 'all'), true)
+})
 
 const racing = 'group/racing'
 const roles = ['ch0379', 'ch0380']
@@ -28,6 +39,33 @@ test('category routing separates model story aliases, pickups and motion sources
   assert.equal(categoryFor({ recast: { scene: 'model/A/1', nativeClip: { story: 'story/a' } } }), 'aliases')
 })
 
+test('battle clips keep shared scene references separate from their individual timings', () => {
+  const clip = { kind: 'npc', source: 'motion', roles: ['main'], actors: [undefined], duration: 14 + 2/3,
+    id: 'npc/twinsturret-highlander-mg-phasechange-cutin', name: 'TwinsTurret_highlander_MG_Phasechange_Cutin' }
+  const native = { ...clip, source: 'model', id: 'model/Miyako/31', actors: ['Miyako'],
+    name: 'RabbitofCaerbannog_part2_OP', duration: 22 + 1/3 }
+  const cards = cardsFor([clip, native, { ...clip, id: 'npc/other', name: 'Other_OP' }], 'cutins', [], 'zh')
+  assert.equal(cards[0].directors.length, 2)
+  assert.equal(cards[0].missingActor, true)
+  assert.match(cards[0].subtitle, /仅动作.*合体模型待补/)
+  assert.equal(cards[2].missingActor, false)
+  const op = { ...clip, id: 'npc/twinsturret-highlander-mg-op-cutin' }
+  const lineup = cardsFor([op, { ...op, actors: ['TwinsTurret_highlander_MG'] }], 'npc', [], 'zh')
+  assert.deepEqual(lineup.map(c => c.missingActor), [true, false])
+  assert.equal(matches(cards, '海兰德 双子', 'Timeline_TwinsTurret_highlander_MG_Phasechange_KaiserPMC')[0].id, clip.id)
+  assert.equal(matches(cards, '橘希望 CH0242 7013013')[0].id, clip.id)
+  assert.match(cards[0].title, /光＆望/)
+  assert.deepEqual(matches(cards, '', '-').map(c => c.id), ['npc/other'])
+  const [fox] = matches(cards, 'FOX', 'Timeline_RabbitofCaerbannog_part2_OP')
+  assert.equal(fox.duration, native.duration)
+  assert.equal(fox.directors[0].duration, 23)
+  assert.equal(categoryFor({ recast: { scene: native.id } }), 'cutins')
+  assert.equal(categoryFor({ recast: { scene: 'npc/goz-origianl-battleready' } }), 'cutins')
+  const bound = cards[0].directors.map((d, i) => ({ ...d, stage: 'scene/' + i, rig: 'test' }))
+  const [linked] = cardsFor([{ ...clip, directors: bound }], 'cutins', [], 'zh')
+  assert.deepEqual(linked.directors.map(d => d.stage), ['scene/0', 'scene/1'])
+})
+
 test('racing and swimsuit casts follow the screen and keep track identities', () => {
   const slots = seats()
   assert.deepEqual(screenOrder(racing, slots, x => x.recast.role).map(x => x.actor), ['Aru', 'Hina'])
@@ -44,6 +82,60 @@ test('racing and swimsuit casts follow the screen and keep track identities', ()
     actors: { ch0380: 'Aru', guest: 'Hina' }, heads: { guest: 'Mika' },
   })
   assert.deepEqual(slots.map(s => s.id), [1, 2])
+})
+
+test('keeping a cast carries borrowed parts and offsets with the selected actor', () => {
+  const slots = seats()
+  slots[0].halo = { ...slots[0].halo, source: 'donorC', donor: 'Mika', position: [.12, 0, 0] }
+  slots[0].weapon = { ...slots[0].weapon, source: 'hidden' }
+  slots[0].randomLocks = { halo:true }
+  const cast = carryCast(slots, 1, 'ex/10000', ['main'], true)
+  assert.equal(cast.actors.main, 'Hina')
+  assert.deepEqual(cast.equipment.main, { halo: slots[0].halo, weapon: slots[0].weapon, randomLocks:{ halo:true } })
+  const pair = carryCast(slots, 1, 'group/swimsuit', ['ch0346', 'ch0347'], true)
+  assert.equal(pair.equipment.ch0346.halo.donor, 'Mika')
+  assert.equal(pair.equipment.ch0347.halo.source, 'actorA')
+})
+
+test('keeping face sources leaves the destination rig and original settings intact', async t => {
+  const before = store.getState()
+  t.after(() => store.setState(before, true))
+  const source = seats()[0]
+  Object.assign(source.rig, {
+    eyeSource: 'donorC', mouthSource: 'donorC', faceDonor: 'Hina', mouthDonor: 'Airi', expressionSync: false,
+    mirror: true, selectedBone: 'Bip001_Head',
+  })
+  const options = carryCast([source], source.id, 'ex/10000', ['main'], true)
+  await stagePerformance(options, async () => ({
+    slots: [roleSlot(1, 'ex/10000', 'main', 'Aru', options)], duration: 7.5,
+  }))
+  const { slots: [{ rig }], joint } = store.getState()
+  assert.deepEqual([rig.eyeSource, rig.mouthSource, rig.faceDonor, rig.mouthDonor, rig.expressionSync],
+    ['donorC', 'donorC', 'Hina', 'Airi', false])
+  assert.deepEqual([rig.rootMode, rig.mirror, rig.selectedBone], ['prop-locked', false, ''])
+  assert.deepEqual([joint.original[0].rig.eyeSource, joint.original[0].rig.mouthSource], ['actorA', 'auto'])
+})
+
+test('switching source, clip or A/B from a performance keeps independent parts, locks and pause', t => {
+  const before = store.getState()
+  t.after(() => store.setState(before, true))
+  for (const change of [s => s.assign('motion', 'Airi'), s => s.setClip('Cafe_Walk'), s => s.swap()]) {
+    const slot = seats()[0]
+    slot.motion = 'Aru'
+    slot.headActor = 'Akane'
+    slot.randomLocks = { halo: true }
+    slot.halo = { ...slot.halo, source: 'donorC', donor: 'Mika', position: [.12, 0, 0] }
+    slot.weapon = { ...slot.weapon, source: 'hidden' }
+    store.setState({ slots: [slot], activeId: slot.id, runtime: {}, timeline: { ...before.timeline, playing: false } })
+    change(store.getState())
+    const { slots: [next], timeline } = store.getState()
+    assert.equal(next.recast, undefined)
+    assert.equal(next.headActor, 'Akane')
+    assert.deepEqual(next.randomLocks, { halo: true })
+    assert.deepEqual(next.halo, slot.halo)
+    assert.equal(next.weapon.source, 'hidden')
+    assert.equal(timeline.playing, false)
+  }
 })
 
 test('translated story titles, aliases and duplicate numbers survive filtering', () => {

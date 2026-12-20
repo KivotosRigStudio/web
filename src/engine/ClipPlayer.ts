@@ -1,4 +1,5 @@
 import { AnimationMixer, LoopOnce, type AnimationAction, type AnimationClip, type Object3D } from 'three'
+import { absoluteSampleClip } from './ClipKeyTimes'
 
 // Absolute sampling retains the GLTFLoader interpolant factories (including cubic splines).
 export class ClipPlayer {
@@ -8,6 +9,7 @@ export class ClipPlayer {
     this.mixer = new AnimationMixer(root)
   }
   sample(clip: AnimationClip | undefined, time: number) {
+    if (clip) clip = absoluteSampleClip(clip)
     if (clip !== this.action?.getClip()) {
       this.action?.stop()
       this.action = clip ? this.mixer.clipAction(clip).reset().setLoop(LoopOnce, 1).play() : undefined

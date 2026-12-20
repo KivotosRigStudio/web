@@ -1,3 +1,5 @@
+import { runtimeBase } from './webRuntime'
+import { cafeSources, cafeFileUrl, readCafeIndex } from './cafeAssetSource'
 import type { Language } from '../i18n/types'
 import { parseFurnitureFiles } from './furniturePack'
 import { joinCafeMotions, registerCafeWindow } from '../engine/CafeMotionWindow'
@@ -5,7 +7,17 @@ import { registerCafeMirror } from '../engine/CafeMirror'
 
 type Motion = { role?: string; track?: string; student: number; clip: string; file: string; offset: [number, number, number]; yaw: number; start: number; duration: number; clipIn: number; furnitureClip?: string }
 export type CafeEntry = { id: string; model?: string; names: Record<Language, string>; motions: Motion[] }
-export const cafeName = (entry: CafeEntry, language: Language) => entry.names[language] || entry.names.en
+const localNames: Record<string, Partial<CafeEntry['names']>> = {
+  211320: { zh: '电脑工作台', ko: '컴퓨터 작업대', en: 'Computer Workstation' },
+  211321: { zh: '赛车游戏机', ko: '레이싱 게임기', en: 'Racing Arcade Machine' },
+  211324: { zh: '实木花架', ko: '원목 화분대', en: 'Wooden Plant Stand' },
+}
+export function cafeName(entry: CafeEntry, language: Language) {
+  const name = entry.names[language]
+  if (import.meta.env?.LOCAL_PLAYER && (!name || name === entry.names.ja))
+    return localNames[entry.id]?.[language] ?? name ?? entry.names.en
+  return name || entry.names.en
+}
 // Face the idol stage directly so the lead does not hide a partner. In the
 // throne's second branch the actor stands behind the chair, between the posts.
 export function cafeCamera(clip = '') {
@@ -14,12 +26,15 @@ export function cafeCamera(clip = '') {
   return 'cafeTable'
 }
 
-const root = () => new URL(import.meta.env?.VITE_CAFE_ASSET_BASE || (import.meta.env?.BASE_URL ?? '/') + 'jp-cafe/', document.baseURI)
-const fetchFile = async (path: string) => {
-  const response = await fetch(new URL(path, root()), { signal: AbortSignal.timeout(45_000) })
+const sources = () => cafeSources(document.baseURI, runtimeBase ?? import.meta.env?.BASE_URL, import.meta.env?.VITE_CAFE_ASSET_BASE)
+let usingOverlay = false
+const fetchAsset = async (url: URL) => {
+  const response = await fetch(url, { signal: AbortSignal.timeout(45_000) })
   if (!response.ok) throw Error('cafe asset not found')
   return response
 }
+export const cafeModelURL = (path: string) => cafeFileUrl(path, sources(), usingOverlay)
+const fetchFile = (path: string) => fetchAsset(cafeModelURL(path))
 const assetPath = (path: unknown, folder: string): path is string =>
   typeof path === 'string' && new RegExp('^' + folder + '/[0-9-]+\\.glb$').test(path)
 
@@ -108,8 +123,8 @@ export async function loadCafePartners(entry: CafeEntry, selected: Motion) {
 }
 
 let catalog: Promise<CafeEntry[]> | undefined
-export const loadCafeCatalog = () => catalog ??= fetchFile('index.json')
-  .then((r) => r.json()).then(parseCafeCatalog)
+export const loadCafeCatalog = () => catalog ??= readCafeIndex(sources(), async url => (await fetchAsset(url)).json(), parseCafeCatalog)
+  .then(next => { usingOverlay = next.usingOverlay; return next.entries })
   .catch((e) => { catalog = undefined; throw e })
 
 // Lazy load only the chosen prop and character clip. Existing manual imports use the same validation.

@@ -142,6 +142,46 @@ test('scene loads and recasts slots, binds sockets, frames the camera and restor
   restore()
   assert.equal(store.getState().timeline.time, before.time)
   assert.equal(store.getState().timeline.playing, before.playing)
+  await t.test('export restores the owning cloth solver without invalidating its paused frame', () => {
+    const entry = scene.slots.get(1)
+    const originalCPU = entry.cpuCloth, originalGPU = entry.gpuCloth
+    let cpuRestored = 0, gpuRestored = 0, newCleared = 0
+    const inactiveCPU = { checkpoint: () => undefined, clear() {} }
+    const activeCPU = { checkpoint: () => () => { cpuRestored++ }, clear() {} }
+    const gpu = { checkpoint: () => () => { gpuRestored++ }, reset() {} }
+    const captureOnly = { checkpoint: () => undefined, reset() { newCleared++ } }
+    try {
+      s.setTimeline({time:0.35,playing:false})
+      frame()
+      const local = entry.lastTime
+      assert.equal(local,0.35)
+      entry.cpuCloth = inactiveCPU
+      entry.gpuCloth = gpu
+      scene.beginCapture('transparent')()
+      assert.equal(gpuRestored,1)
+      assert.equal(entry.lastTime,local,'inactive CPU cache must not force a same-time GPU write')
+
+      entry.cpuCloth = activeCPU
+      entry.gpuCloth = undefined
+      const restoreCPU = scene.beginCapture('transparent')
+      entry.gpuCloth = captureOnly
+      restoreCPU()
+      assert.equal(newCleared,1)
+      assert.equal(cpuRestored,1)
+      assert.equal(entry.lastTime,local,'new throwaway GPU must not overwrite restored CPU output')
+
+      entry.cpuCloth = undefined
+      entry.gpuCloth = gpu
+      const restoreLost = scene.beginCapture('transparent')
+      entry.gpuCloth = undefined
+      restoreLost()
+      assert.equal(gpuRestored,1,'never restore a replaced/lost solver')
+      assert.equal(entry.lastTime,undefined,'resume after device loss must create a usable writer')
+    } finally {
+      entry.cpuCloth = originalCPU
+      entry.gpuCloth = originalGPU
+    }
+  })
   s.removeSlot(2)
   scene.retry(1)
   frame()

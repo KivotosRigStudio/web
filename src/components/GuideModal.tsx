@@ -15,478 +15,606 @@ type Pin = {
   badge: readonly [number, number]
   tip: readonly [number, number]
 }
-type GuideStep = { image: string; title: MessageKey; tab: MessageKey; pins: readonly Pin[] }
+type GuideStep = { image: string; local: MessageKey; title: MessageKey; tab: MessageKey; pins: readonly Pin[] }
 
 // Coordinates are in the original 1440 × 900 screenshot, independent of dialog size.
 const steps: readonly GuideStep[] = [
   {
     image: 'casting',
-    title: 'guideStep1',
-    tab: 'guideTab1',
+    local: 'pathCasting',
+    title: 'guideStepCasting',
+    tab: 'guideTabCasting',
     pins: [
       {
-        title: 'guideTarget',
-        text: 'guideTargetText',
-        box: [22, 168, 292, 47],
-        badge: [444, 147],
-        tip: [1, 0.4],
+        title: 'guideCasting1',
+        text: 'guideCasting1Text',
+        box: [22, 125, 292, 52],
+        badge: [404, 125],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideFilter',
-        text: 'guideFilterText',
-        box: [22, 215, 292, 100],
-        badge: [420, 274],
-        tip: [1, 0.4],
+        title: 'guideCasting2',
+        text: 'guideCasting2Text',
+        box: [22, 182, 292, 75],
+        badge: [404, 227],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideCards',
-        text: 'guideCardsText',
-        box: [21, 321, 294, 315],
-        badge: [453, 449],
-        tip: [1, 0.26],
+        title: 'guideCasting3',
+        text: 'guideCasting3Text',
+        box: [22, 261, 292, 194],
+        badge: [404, 378],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideClips',
-        text: 'guideClipsText',
-        box: [20, 640, 295, 244],
-        extraBox: [606, 17, 228, 42],
-        extraArrow: 'M430 700 C548 625 439 242 533 124 Q570 78 602 48',
-        badge: [430, 700],
-        tip: [1, 0.1],
+        title: 'guideCasting4',
+        text: 'guideCasting4Text',
+        box: [12, 847, 312, 43],
+        extraBox: [343, 823, 754, 65],
+        extraArrow: 'M410 765 Q480 765 514 820',
+        badge: [410, 765],
+        tip: [0.94, 0],
       },
     ],
   },
   {
-    image: 'ex',
-    title: 'guideStepEx',
-    tab: 'guideTabEx',
+    image: 'filters',
+    local: 'pathFilters',
+    title: 'guideStepFilters',
+    tab: 'guideTabFilters',
     pins: [
       {
-        title: 'guideExSource',
-        text: 'guideExSourceText',
-        box: [23, 170, 290, 47],
-        badge: [400, 123],
+        title: 'guideFilters1',
+        text: 'guideFilters1Text',
+        box: [22, 183, 292, 39],
+        badge: [404, 187],
         tip: [1, 0.5],
       },
       {
-        title: 'guideExPlay',
-        text: 'guideExPlayText',
-        box: [23, 219, 290, 104],
-        badge: [394, 205],
-        tip: [1, 0.48],
+        title: 'guideFilters2',
+        text: 'guideFilters2Text',
+        box: [22, 262, 292, 154],
+        localizedBoxes: { ja: [22, 262, 292, 187], en: [22, 262, 292, 187] },
+        badge: [404, 337],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideExPreview',
-        text: 'guideExPreviewText',
-        box: [337, 231, 754, 425],
-        badge: [625, 711],
-        tip: [0.32, 1],
+        title: 'guideFilters3',
+        text: 'guideFilters3Text',
+        box: [22, 423, 292, 253],
+        localizedBoxes: { ja: [22, 456, 292, 352], en: [22, 456, 292, 352], ko: [22, 423, 292, 320] },
+        badge: [404, 580],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideExExport',
-        text: 'guideExExportText',
-        box: [1326, 17, 91, 42],
-        badge: [1190, 100],
-        tip: [0, 0.35],
+        title: 'guideFilters4',
+        text: 'guideFilters4Text',
+        box: [22, 837, 292, 44],
+        badge: [404, 819],
+        tip: [1, 0.5],
       },
     ],
   },
   {
-    image: 'story',
-    title: 'guideStepStory',
-    tab: 'guideTabStory',
+    image: 'motion',
+    local: 'pathMotion',
+    title: 'guideStepMotion',
+    tab: 'guideTabMotion',
     pins: [
       {
-        title: 'guideBrowse',
-        text: 'guideBrowseText',
-        box: [21, 121, 294, 85],
-        badge: [408, 110],
+        title: 'guideMotion1',
+        text: 'guideMotion1Text',
+        box: [22, 136, 292, 47],
+        badge: [404, 123],
         tip: [1, 0.5],
       },
       {
-        title: 'guideVersions',
-        text: 'guideVersionsText',
-        box: [21, 208, 294, 32],
-        badge: [413, 202],
+        title: 'guideMotion2',
+        text: 'guideMotion2Text',
+        box: [22, 187, 292, 35],
+        badge: [404, 210],
         tip: [1, 0.5],
       },
       {
-        title: 'guideKeep',
-        text: 'guideKeepText',
-        box: [21, 284, 294, 34],
-        badge: [417, 300],
+        title: 'guideMotion3',
+        text: 'guideMotion3Text',
+        box: [22, 260, 292, 140],
+        badge: [404, 321],
         tip: [1, 0.5],
       },
       {
-        title: 'guideOpenScene',
-        text: 'guideOpenSceneText',
-        box: [21, 322, 294, 257],
-        badge: [436, 477],
+        title: 'guideMotion4',
+        text: 'guideMotion4Text',
+        box: [22, 404, 292, 184],
+        badge: [404, 498],
         tip: [1, 0.5],
       },
     ],
   },
   {
     image: 'recast',
+    local: 'pathRecast',
     title: 'guideStepRecast',
     tab: 'guideTabRecast',
     pins: [
       {
-        title: 'guideSeat',
-        text: 'guideSeatText',
-        box: [21, 296, 294, 101],
-        badge: [404, 334],
+        title: 'guideRecast1',
+        text: 'guideRecast1Text',
+        box: [22, 315, 292, 44],
+        badge: [404, 281],
         tip: [1, 0.5],
       },
       {
-        title: 'guideAppearance',
-        text: 'guideAppearanceText',
-        box: [21, 400, 294, 34],
-        badge: [396, 410],
+        title: 'guideRecast2',
+        text: 'guideRecast2Text',
+        box: [22, 360, 292, 155],
+        badge: [404, 418],
         tip: [1, 0.5],
       },
       {
-        title: 'guidePortrait',
-        text: 'guidePortraitText',
-        box: [21, 436, 294, 286],
-        badge: [418, 600],
+        title: 'guideRecast3',
+        text: 'guideRecast3Text',
+        box: [22, 516, 292, 34],
+        badge: [404, 539],
         tip: [1, 0.5],
       },
       {
-        title: 'guideLens',
-        text: 'guideLensText',
-        box: [21, 258, 294, 36],
-        badge: [406, 238],
-        tip: [1, 0.5],
-      },
-    ],
-  },
-  {
-    image: 'victory',
-    title: 'guideStepVictory',
-    tab: 'guideTabVictory',
-    pins: [
-      {
-        title: 'guideRace',
-        text: 'guideRaceText',
-        box: [21, 205, 294, 51],
-        badge: [405, 189],
-        tip: [1, 0.5],
-      },
-      {
-        title: 'guideSides',
-        text: 'guideSidesText',
-        box: [21, 296, 251, 101],
-        badge: [421, 407],
-        tip: [1, 0.5],
-      },
-      {
-        title: 'guideExchange',
-        text: 'guideExchangeText',
-        box: [273, 299, 42, 46],
-        badge: [405, 290],
-        tip: [1, 0.5],
-      },
-      {
-        title: 'guideInspect',
-        text: 'guideInspectText',
-        box: [338, 816, 755, 75],
-        badge: [650, 739],
-        tip: [0.42, 0],
-      },
-    ],
-  },
-  {
-    image: 'lineup',
-    title: 'guideStepLineup',
-    tab: 'guideTabLineup',
-    pins: [
-      {
-        title: 'guideMix',
-        text: 'guideMixText',
-        box: [21, 167, 294, 39],
-        badge: [420, 144],
-        tip: [1, 0.5],
-      },
-      {
-        title: 'guideAddPart',
-        text: 'guideAddPartText',
-        box: [21, 404, 294, 41],
-        localizedBoxes: { en: [21, 420, 294, 41], ja: [21, 420, 294, 41], ko: [21, 420, 294, 41] },
-        badge: [443, 419],
-        tip: [1, 0.5],
-      },
-      {
-        title: 'guideEditPart',
-        text: 'guideEditPartText',
-        box: [21, 298, 294, 104],
-        localizedBoxes: { en: [21, 314, 294, 104], ja: [21, 314, 294, 104], ko: [21, 314, 294, 104] },
-        badge: [417, 316],
-        tip: [1, 0.5],
-      },
-      {
-        title: 'guideRunMix',
-        text: 'guideRunMixText',
-        box: [21, 447, 294, 41],
-        localizedBoxes: { en: [21, 463, 294, 41], ja: [21, 463, 294, 41], ko: [21, 463, 294, 41] },
-        badge: [418, 511],
-        tip: [1, 0.5],
-      },
-    ],
-  },
-  {
-    image: 'face',
-    title: 'guideStepFace',
-    tab: 'guideTabFace',
-    pins: [
-      {
-        title: 'guideFaceOpen',
-        text: 'guideFaceOpenText',
-        box: [1113, 174, 306, 60],
-        badge: [990, 154],
-        tip: [0, 0.4],
-      },
-      {
-        title: 'guideFaceEyes',
-        text: 'guideFaceEyesText',
-        box: [1113, 235, 306, 30],
-        badge: [960, 237],
-        tip: [0, 0.5],
-      },
-      {
-        title: 'guideFaceMouth',
-        text: 'guideFaceMouthText',
-        box: [1113, 268, 306, 31],
-        badge: [990, 333],
-        tip: [0, 0.5],
-      },
-      {
-        title: 'guideFaceSearch',
-        text: 'guideFaceSearchText',
-        box: [1113, 304, 306, 232],
-        badge: [979, 507],
-        tip: [0, 0.56],
-      },
-    ],
-  },
-  {
-    image: 'cafe',
-    title: 'guideStepCafe',
-    tab: 'guideTabCafe',
-    pins: [
-      {
-        title: 'guideCafeStudent',
-        text: 'guideCafeStudentText',
-        box: [21, 235, 294, 54],
-        localizedBoxes: { en: [21, 251, 294, 54] },
-        badge: [425, 210],
-        tip: [1, 0.45],
-      },
-      {
-        title: 'guideCafeFind',
-        text: 'guideCafeFindText',
-        box: [21, 355, 294, 131],
-        localizedBoxes: { ja: [21, 355, 294, 145], ko: [21, 355, 294, 145], en: [21, 371, 294, 145] },
-        badge: [425, 355],
-        tip: [1, 0.45],
-      },
-      {
-        title: 'guideCafePartner',
-        text: 'guideCafePartnerText',
-        box: [21, 490, 294, 161],
-        localizedBoxes: { ja: [21, 504, 294, 161], ko: [21, 504, 294, 161], en: [21, 520, 294, 161] },
-        badge: [425, 570],
-        tip: [1, 0.45],
-      },
-      {
-        title: 'guideCafePlay',
-        text: 'guideCafePlayText',
-        box: [21, 654, 294, 114],
-        localizedBoxes: { ja: [21, 668, 294, 114], ko: [21, 668, 294, 114], en: [21, 684, 294, 114] },
-        badge: [425, 720],
-        tip: [1, 0.45],
-      },
-    ],
-  },
-  {
-    image: 'pickup',
-    title: 'guideStepPickup',
-    tab: 'guideTabPickup',
-    pins: [
-      {
-        title: 'guidePickupStart',
-        text: 'guidePickupStartText',
-        box: [21, 169, 294, 77],
-        badge: [425, 185],
-        tip: [1, 0.45],
-      },
-      {
-        title: 'guidePickupCast',
-        text: 'guidePickupCastText',
-        box: [21, 400, 294, 366],
-        localizedBoxes: { ja: [21, 414, 294, 352], en: [21, 414, 294, 352] },
-        badge: [425, 566],
-        tip: [1, 0.45],
-      },
-      {
-        title: 'guidePickupDrag',
-        text: 'guidePickupDragText',
-        box: [510, 155, 424, 456],
-        badge: [1030, 346],
-        tip: [1, 0.45],
-      },
-      {
-        title: 'guidePickupDrop',
-        text: 'guidePickupDropText',
-        box: [21, 250, 294, 67],
-        localizedBoxes: { ja: [21, 250, 294, 80], en: [21, 250, 294, 80] },
-        badge: [425, 300],
-        tip: [1, 0.45],
-      },
-    ],
-  },
-  {
-    image: 'props',
-    title: 'guideStep2',
-    tab: 'guideTab2',
-    pins: [
-      {
-        title: 'guidePropTab',
-        text: 'guidePropTabText',
-        box: [262, 124, 53, 37],
-        localizedBoxes: { ja: [273, 124, 42, 37], en: [266, 124, 49, 37] },
-        badge: [393, 107],
-        tip: [1, 0.28],
-      },
-      {
-        title: 'guideLoadProp',
-        text: 'guideLoadPropText',
-        box: [22, 307, 292, 125],
-        badge: [439, 384],
-        tip: [1, 0.6],
-      },
-      {
-        title: 'guideWeapon',
-        text: 'guideWeaponText',
-        box: [1114, 300, 304, 206],
-        badge: [996, 260],
-        tip: [0, 0.48],
-      },
-      {
-        title: 'guideMount',
-        text: 'guideMountText',
-        box: [1114, 766, 305, 31],
-        badge: [1002, 710],
+        title: 'guideRecast4',
+        text: 'guideRecast4Text',
+        box: [1115, 381, 292, 308],
+        badge: [1024, 525],
         tip: [0, 0.5],
       },
     ],
   },
   {
-    image: 'joint',
-    title: 'guideStep3',
-    tab: 'guideTab3',
+    image: 'ex',
+    local: 'pathEx',
+    title: 'guideStepEx',
+    tab: 'guideTabEx',
     pins: [
       {
-        title: 'guideJointTab',
-        text: 'guideJointTabText',
-        box: [214, 124, 53, 37],
-        localizedBoxes: { ja: [236, 124, 42, 37], en: [226, 124, 43, 37] },
-        badge: [393, 108],
-        tip: [1, 0.3],
+        title: 'guideEx1',
+        text: 'guideEx1Text',
+        box: [22, 132, 292, 75],
+        badge: [404, 117],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideCast',
-        text: 'guideCastText',
-        box: [22, 236, 292, 165],
-        badge: [431, 350],
-        tip: [1, 0.6],
+        title: 'guideEx2',
+        text: 'guideEx2Text',
+        box: [22, 208, 292, 32],
+        localizedBoxes: { ja: [22, 208, 292, 41], en: [22, 208, 292, 41] },
+        badge: [404, 210],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideSlots',
-        text: 'guideSlotsText',
-        box: [611, 18, 218, 40],
-        badge: [913, 124],
-        tip: [1, 0.9],
+        title: 'guideEx3',
+        text: 'guideEx3Text',
+        box: [22, 242, 292, 33],
+        localizedBoxes: { ja: [22, 251, 292, 33], en: [22, 251, 292, 33] },
+        badge: [404, 310],
+        tip: [1, 0.5],
       },
       {
-        title: 'guideChain',
-        text: 'guideChainText',
-        box: [420, 827, 92, 32],
-        badge: [598, 751],
+        title: 'guideEx4',
+        text: 'guideEx4Text',
+        box: [345, 825, 749, 62],
+        badge: [920, 735],
         tip: [0.65, 0],
       },
     ],
   },
   {
+    image: 'face',
+    local: 'pathFace',
+    title: 'guideStepFace',
+    tab: 'guideTabFace',
+    pins: [
+      {
+        title: 'guideFace1',
+        text: 'guideFace1Text',
+        box: [1115, 204, 292, 33],
+        badge: [1024, 137],
+        tip: [0, 0.5],
+      },
+      {
+        title: 'guideFace2',
+        text: 'guideFace2Text',
+        box: [1115, 237, 292, 29],
+        badge: [1024, 219],
+        tip: [0, 0.5],
+      },
+      {
+        title: 'guideFace3',
+        text: 'guideFace3Text',
+        box: [1115, 269, 292, 30],
+        badge: [1024, 300],
+        tip: [0, 0.5],
+      },
+      {
+        title: 'guideFace4',
+        text: 'guideFace4Text',
+        box: [1115, 303, 292, 174],
+        badge: [1024, 410],
+        tip: [0, 0.5],
+      },
+    ],
+  },
+  {
+    image: 'victory',
+    local: 'pathVictory',
+    title: 'guideStepVictory',
+    tab: 'guideTabVictory',
+    pins: [
+      {
+        title: 'guideVictory1',
+        text: 'guideVictory1Text',
+        box: [12, 125, 312, 36],
+        badge: [399, 132],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideVictory2',
+        text: 'guideVictory2Text',
+        box: [22, 275, 292, 85],
+        badge: [404, 278],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideVictory3',
+        text: 'guideVictory3Text',
+        box: [22, 361, 292, 155],
+        badge: [404, 434],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideVictory4',
+        text: 'guideVictory4Text',
+        box: [949, 18, 252, 40],
+        localizedBoxes: { en: [926, 18, 256, 40], ja: [944, 18, 256, 40], ko: [926, 18, 256, 40] },
+        badge: [839, 109],
+        tip: [0.2, 1],
+      },
+    ],
+  },
+  {
+    image: 'lineup',
+    local: 'pathLineup',
+    title: 'guideStepLineup',
+    tab: 'guideTabLineup',
+    pins: [
+      {
+        title: 'guideLineup1',
+        text: 'guideLineup1Text',
+        box: [22, 192, 292, 32],
+        localizedBoxes: { ja: [22, 208, 292, 32], en: [22, 208, 292, 32], ko: [22, 208, 292, 32] },
+        badge: [404, 179],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideLineup2',
+        text: 'guideLineup2Text',
+        box: [22, 228, 292, 49],
+        localizedBoxes: { ja: [22, 244, 292, 49], en: [22, 244, 292, 49], ko: [22, 244, 292, 49] },
+        badge: [404, 260],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideLineup3',
+        text: 'guideLineup3Text',
+        box: [22, 281, 292, 49],
+        localizedBoxes: { ja: [22, 297, 292, 49], en: [22, 297, 292, 49], ko: [22, 297, 292, 49] },
+        badge: [404, 338],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideLineup4',
+        text: 'guideLineup4Text',
+        box: [22, 334, 292, 83],
+        localizedBoxes: { ja: [22, 350, 292, 83], en: [22, 350, 292, 83], ko: [22, 350, 292, 83] },
+        badge: [404, 424],
+        tip: [1, 0.5],
+      },
+    ],
+  },
+  {
+    image: 'joint',
+    local: 'pathJoint',
+    title: 'guideStepJoint',
+    tab: 'guideTabJoint',
+    pins: [
+      {
+        title: 'guideJoint1',
+        text: 'guideJoint1Text',
+        box: [12, 125, 312, 36],
+        badge: [397, 129],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideJoint2',
+        text: 'guideJoint2Text',
+        box: [22, 175, 292, 82],
+        badge: [404, 218],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideJoint3',
+        text: 'guideJoint3Text',
+        box: [22, 259, 292, 44],
+        localizedBoxes: { ja: [22, 259, 292, 57], en: [22, 259, 292, 57], ko: [22, 259, 292, 57] },
+        badge: [404, 308],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideJoint4',
+        text: 'guideJoint4Text',
+        box: [22, 315, 292, 194],
+        localizedBoxes: { ja: [22, 329, 292, 194], en: [22, 329, 292, 194], ko: [22, 329, 292, 194] },
+        badge: [404, 440],
+        tip: [1, 0.5],
+      },
+    ],
+  },
+  {
+    image: 'cafe',
+    local: 'pathCafe',
+    title: 'guideStepCafe',
+    tab: 'guideTabCafe',
+    pins: [
+      {
+        title: 'guideCafe1',
+        text: 'guideCafe1Text',
+        box: [22, 154, 292, 40],
+        badge: [404, 146],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideCafe2',
+        text: 'guideCafe2Text',
+        box: [22, 192, 292, 224],
+        localizedBoxes: { ja: [22, 192, 292, 238], en: [22, 192, 292, 238], ko: [22, 192, 292, 238] },
+        badge: [404, 299],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideCafe3',
+        text: 'guideCafe3Text',
+        box: [22, 422, 292, 113],
+        localizedBoxes: { ja: [22, 436, 292, 113], en: [22, 436, 292, 113], ko: [22, 436, 292, 113] },
+        badge: [404, 482],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideCafe4',
+        text: 'guideCafe4Text',
+        box: [22, 576, 292, 111],
+        localizedBoxes: { ja: [22, 590, 292, 111], en: [22, 590, 292, 111], ko: [22, 590, 292, 111] },
+        badge: [404, 625],
+        tip: [1, 0.5],
+      },
+    ],
+  },
+  {
+    image: 'props',
+    local: 'pathProps',
+    title: 'guideStepProps',
+    tab: 'guideTabProps',
+    pins: [
+      {
+        title: 'guideProps1',
+        text: 'guideProps1Text',
+        box: [22, 175, 292, 93],
+        badge: [404, 178],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideProps2',
+        text: 'guideProps2Text',
+        box: [22, 268, 292, 50],
+        badge: [404, 262],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideProps3',
+        text: 'guideProps3Text',
+        box: [22, 319, 292, 69],
+        localizedBoxes: { en: [22, 319, 292, 73] },
+        badge: [404, 358],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideProps4',
+        text: 'guideProps4Text',
+        box: [22, 456, 292, 199],
+        localizedBoxes: { en: [22, 460, 292, 219] },
+        badge: [404, 523],
+        tip: [1, 0.5],
+      },
+    ],
+  },
+  {
+    image: 'pickup',
+    local: 'pathPickup',
+    title: 'guideStepPickup',
+    tab: 'guideTabPickup',
+    pins: [
+      {
+        title: 'guidePickup1',
+        text: 'guidePickup1Text',
+        box: [22, 167, 292, 40],
+        badge: [404, 139],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guidePickup2',
+        text: 'guidePickup2Text',
+        box: [561, 298, 255, 274],
+        badge: [911, 347],
+        tip: [1, 0.35],
+      },
+      {
+        title: 'guidePickup3',
+        text: 'guidePickup3Text',
+        box: [22, 226, 292, 43],
+        localizedBoxes: { ja: [22, 240, 292, 43], en: [22, 240, 292, 43] },
+        badge: [404, 243],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guidePickup4',
+        text: 'guidePickup4Text',
+        box: [22, 304, 292, 86],
+        localizedBoxes: { ja: [22, 318, 292, 86], en: [22, 318, 292, 86] },
+        badge: [404, 359],
+        tip: [1, 0.5],
+      },
+    ],
+  },
+  {
+    image: 'story',
+    local: 'pathStory',
+    title: 'guideStepStory',
+    tab: 'guideTabStory',
+    pins: [
+      {
+        title: 'guideStory1',
+        text: 'guideStory1Text',
+        box: [32, 799, 1014, 31],
+        badge: [287, 695],
+        tip: [0.34, 0],
+      },
+      {
+        title: 'guideStory2',
+        text: 'guideStory2Text',
+        box: [1089, 196, 328, 71],
+        badge: [995, 184],
+        tip: [0, 0.48],
+      },
+      {
+        title: 'guideStory3',
+        text: 'guideStory3Text',
+        box: [1089, 276, 328, 92],
+        badge: [994, 310],
+        tip: [0, 0.45],
+      },
+      {
+        title: 'guideStory4',
+        text: 'guideStory4Text',
+        box: [1089, 419, 328, 160],
+        badge: [996, 491],
+        tip: [0, 0.52],
+      },
+    ],
+  },
+  {
+    image: 'music',
+    local: 'pathMusic',
+    title: 'guideStepMusic',
+    tab: 'guideTabMusic',
+    pins: [
+      {
+        title: 'guideMusic1',
+        text: 'guideMusic1Text',
+        box: [574, 213, 519, 44],
+        badge: [1176, 199],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideMusic2',
+        text: 'guideMusic2Text',
+        box: [574, 260, 519, 157],
+        badge: [1176, 327],
+        tip: [1, 0.35],
+      },
+      {
+        title: 'guideMusic3',
+        text: 'guideMusic3Text',
+        box: [574, 646, 519, 48],
+        badge: [1176, 654],
+        tip: [1, 0.5],
+      },
+      {
+        title: 'guideMusic4',
+        text: 'guideMusic4Text',
+        box: [346, 213, 191, 232],
+        badge: [252, 344],
+        tip: [0, 0.5],
+      },
+    ],
+  },
+  {
     image: 'mobile',
+    local: 'pathMobile',
     title: 'guideStepMobile',
     tab: 'guideTabMobile',
     pins: [
       {
-        title: 'guideMobileSwitch',
-        text: 'guideMobileSwitchText',
-        box: [1258, 153, 73, 73],
-        badge: [1152, 131],
-        tip: [0, 0.5],
+        title: 'guideMobile1',
+        text: 'guideMobile1Text',
+        box: [37, 33, 965, 71],
+        badge: [760, 190],
+        tip: [0.63, 1],
       },
       {
-        title: 'guideMobileClose',
-        text: 'guideMobileCloseText',
-        box: [1333, 153, 72, 73],
-        badge: [1369, 293],
-        tip: [0.5, 1],
+        title: 'guideMobile2',
+        text: 'guideMobile2Text',
+        box: [18, 135, 71, 71],
+        badge: [186, 229],
+        tip: [1, 0.52],
       },
       {
-        title: 'guideMobileScroll',
-        text: 'guideMobileScrollText',
-        box: [853, 310, 548, 537],
-        badge: [778, 345],
-        tip: [0, 0.36],
+        title: 'guideMobile3',
+        text: 'guideMobile3Text',
+        box: [1064, 135, 356, 81],
+        badge: [1139, 303],
+        tip: [0.73, 1],
       },
       {
-        title: 'guideMobileTrim',
-        text: 'guideMobileTrimText',
-        box: [12, 755, 809, 130],
-        badge: [625, 686],
-        tip: [0.72, 0],
+        title: 'guideMobile4',
+        text: 'guideMobile4Text',
+        box: [321, 758, 798, 127],
+        badge: [869, 652],
+        tip: [0.59, 0],
       },
     ],
   },
   {
     image: 'export',
-    title: 'guideStep4',
-    tab: 'guideTab4',
+    local: 'pathExport',
+    title: 'guideStepExport',
+    tab: 'guideTabExport',
     pins: [
       {
-        title: 'guideTrim',
-        text: 'guideTrimText',
-        box: [350, 857, 665, 30],
-        localizedBoxes: { ja: [350, 857, 635, 30], ko: [350, 857, 647, 30], en: [350, 857, 641, 30] },
-        badge: [617, 758],
-        tip: [0.44, 0],
+        title: 'guideExport1',
+        text: 'guideExport1Text',
+        box: [1115, 204, 292, 238],
+        badge: [1024, 286],
+        tip: [0, 0.5],
       },
       {
-        title: 'guideCrop',
-        text: 'guideCropText',
-        box: [347, 76, 734, 734],
-        badge: [471, 176],
-        tip: [0, 0.02],
+        title: 'guideExport2',
+        text: 'guideExport2Text',
+        box: [1115, 482, 292, 94],
+        localizedBoxes: { en: [1115, 482, 292, 127] },
+        badge: [1024, 485],
+        tip: [0, 0.5],
       },
       {
-        title: 'guideOutput',
-        text: 'guideOutputText',
-        box: [1114, 168, 304, 293],
-        localizedBoxes: { en: [1114, 168, 304, 326] },
-        badge: [986, 299],
-        tip: [0, 0.45],
+        title: 'guideExport3',
+        text: 'guideExport3Text',
+        box: [1115, 647, 292, 84],
+        localizedBoxes: { en: [1115, 680, 292, 84] },
+        badge: [1024, 671],
+        tip: [0, 0.5],
       },
       {
-        title: 'guideSave',
-        text: 'guideSaveText',
-        box: [1114, 627, 304, 95],
-        localizedBoxes: { ja: [1114, 643, 304, 95], en: [1114, 676, 304, 95] },
-        badge: [995, 686],
-        tip: [0, 0.4],
+        title: 'guideExport4',
+        text: 'guideExport4Text',
+        box: [1115, 731, 292, 99],
+        localizedBoxes: { en: [1115, 764, 292, 99] },
+        badge: [1024, 800],
+        tip: [0, 0.5],
       },
     ],
   },
@@ -504,8 +632,8 @@ function detailFrame(pin: Pin, language: Language) {
   }
 }
 
-function Illustration({ step, language, focus, reset }: {
-  step: GuideStep; language: Language; focus?: Pin; reset: () => void
+function Illustration({ step, language, focus, reset, zoom }: {
+  step: GuideStep; language: Language; focus?: Pin; reset: () => void; zoom: (pin: Pin) => void
 }) {
   const frame = focus && detailFrame(focus, language)
   const t = useText()
@@ -570,8 +698,8 @@ function Illustration({ step, language, focus, reset }: {
                   <path className="guide-arrow-line" d={path} markerEnd="url(#guide-arrow)" />
                 </g>
               ))}
-              {!focus && <g filter="url(#guide-glow)">
-                <circle cx={cx} cy={cy} r="18" fill="#0089db" stroke="white" strokeWidth="2" />
+              {!focus && <g className="guide-pin" filter="url(#guide-glow)" onClick={() => zoom(step.pins[i])}>
+                <circle cx={cx} cy={cy} r="24" fill="#007abc" stroke="white" strokeWidth="2" />
                 <text className="guide-pin-number" x={cx} y={cy} dy=".35em" textAnchor="middle">
                   {i + 1}
                 </text>
@@ -595,6 +723,10 @@ export function GuideDialog({ index, setIndex }: { index: number; setIndex: (ind
   const step = steps[index]
   const [focus, setFocus] = useState<Pin>()
   const reset = () => setFocus(undefined)
+  const zoom = (pin: Pin) => {
+    setFocus(pin === focus ? undefined : pin)
+    body.current?.scrollTo(0, 0)
+  }
   const close = () => useStudioStore.getState().updateUI({ guideOpen: false })
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -604,6 +736,8 @@ export function GuideDialog({ index, setIndex }: { index: number; setIndex: (ind
   useLayoutEffect(() => {
     setFocus(undefined)
     body.current?.scrollTo(0, 0)
+    dialog.current?.querySelector('.guide-tabs [aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [index, language])
   return (
     <dialog
@@ -662,7 +796,11 @@ export function GuideDialog({ index, setIndex }: { index: number; setIndex: (ind
         tabIndex={0}
       >
         <h3>{t(step.title)}</h3>
-        <Illustration key={language + step.image} step={step} language={language} focus={focus} reset={reset} />
+        <p className="guide-location">
+          <b>{t('guideLocal')}</b> {t(step.local)}
+          <small>{t('guideOrigin')}</small>
+        </p>
+        <Illustration key={language + step.image} step={step} language={language} focus={focus} reset={reset} zoom={zoom} />
         <ol className="guide-notes">
           {step.pins.map((pin, i) => (
             <li key={pin.title}>
@@ -672,10 +810,7 @@ export function GuideDialog({ index, setIndex }: { index: number; setIndex: (ind
               <div>
                 <h4>
                   <button aria-pressed={pin === focus} title={t(pin === focus ? 'guideOverview' : 'guideDetail')}
-                    onClick={() => {
-                      setFocus(pin === focus ? undefined : pin)
-                      body.current?.scrollTo(0, 0)
-                    }}>
+                    onClick={() => zoom(pin)}>
                     {t(pin.title)}{pin === focus ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
                   </button>
                 </h4>

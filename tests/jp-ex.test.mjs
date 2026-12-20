@@ -114,7 +114,7 @@ jpAssetTest('Official on-demand loading handles gzip, replacement actors, HTTP e
   const s = jpStudent('10154'),
     c = s.cutins[0]
   const packed = await readJpFixture('jp-ex/' + s.file),
-    camera = await readJpFixture('ex-camera/' + c.shot.id + '.bin')
+    camera = await readJpFixture('ex-r98/camera/' + c.shot.id + '.json.gz')
   const state = useStudioStore.getState(),
     initial = state.slots[0],
     abort = new AbortController()
@@ -124,9 +124,10 @@ jpAssetTest('Official on-demand loading handles gzip, replacement actors, HTTP e
     globalThis,
     'fetch',
     async (url) => {
-      if (String(url).includes('ex-camera/') && !String(url).endsWith('.bin'))
+      if (String(url).endsWith('/ex-r98/camera/' + c.shot.id + '.json.gz')) return new Response(camera)
+      if (String(url).includes('ex-camera/'))
         return new Response(await readJpFixture('ex-camera/' + String(url).split('ex-camera/').pop()))
-      return new Response(String(url).endsWith('.bin') ? camera : packed)
+      return new Response(packed)
     },
   )
   try {

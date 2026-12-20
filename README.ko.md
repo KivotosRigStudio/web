@@ -6,99 +6,83 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어**
 
-브라우저에서 블루 아카이브 학생의 모션을 바꾸고 카메라를 조절해 투명 GIF를 만들어 보세요.
+블루 아카이브의 학생에게 다른 학생의 모션을 입혀 보세요. 카메라와 소리를 조절하고 브라우저에서 투명 GIF나 영상으로 저장할 수 있습니다.
 
-**[스튜디오 열기](https://kivotosrigstudio.github.io/web/)**　·　[배역 바꾸기](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[오류 제보](https://github.com/KivotosRigStudio/web/issues)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
 
-[![캐릭터 미리 보기와 모션 선택 패널 및 타임라인](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
+[![히나의 눈과 아루의 입으로 아루의 EX를 연기하는 아이리](public/guide/ko/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
+
+[EX 연출 1.2초에서 열기](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)　·　[제어실 3D 연출 열기](https://kivotosrigstudio.github.io/web/#timeline/1302429)
 
 </div>
 
-## 첫 번째 반복 GIF 만들기
+## 아이리로 아루의 EX 연출 재생하기
 
-1. **캐릭터 A**에서 무대에 등장할 학생을 고르고 **모션 B**에서 동작을 빌려올 학생을 고릅니다. 좋아하는 학생에게 키보드 연주 모션을 적용해 보세요.
-2. 스페이스바로 일시 정지한 뒤 B는 그대로 두고 A만 바꾸면 같은 자세를 비교할 수 있습니다. 다른 학생의 헤일로를 쓰려면 조정 패널에서 C를 선택하세요.
-3. 왼쪽 버튼으로 드래그하면 회전하고 오른쪽 버튼으로 드래그하면 이동합니다. 휠로 확대하거나 축소한 뒤 타임라인을 움직여 손과 소품이 화면 안에 들어오는지 확인하세요.
-4. 내보내기에서 3초 구간을 정하고 정사각형 화면과 투명 배경을 선택합니다. 짧은 반복 영상은 GIF, 편집용은 PNG 시퀀스, 동영상은 WebM 또는 MP4를 선택하세요.
+1. **캐릭터 → 출연 캐릭터 A**에서 아이리를 검색하고 기본 의상을 고르세요. **모션 출처 B**에서는 아루를 고르세요. 같은 선택 화면에서 지정한 대상만 바뀝니다.
+2. **EX 연출**에서 **배역 유지**를 선택하고 아루의 EX를 여세요. 위 예시는 1.2초부터 확인할 수 있습니다. 비교하려면 **원본 배역**을 선택하세요.
+3. 오른쪽 **조정 → 얼굴과 표정**에서 표정 동기화를 켜세요. 눈과 입을 모두 C로 지정한 다음 같은 캐릭터 사용을 끄세요. 눈은 히나, 입은 아루를 선택하세요.
+4. **원본 카메라**로 배경과 효과를 켜고 **전투 연계**에서 스킬을 고르세요. 재생 막대를 컷인에서 전투로 옮겨 두 구간을 한 번에 자를 수 있습니다.
 
-`?`로 그림 가이드를 열고 `/`로 검색할 수 있습니다. `←`와 `→`로 한 프레임씩 이동합니다.
+`?` 키나 상단 책 버튼으로 16쪽 안내를 엽니다. 파란 번호나 항목 제목을 누르면 확대됩니다. **전체 보기**를 누르면 돌아갑니다.
 
-## 다른 장면도 만들어 보기
+![공통 필터와 확대할 수 있는 번호 네 개가 표시된 안내 화면](docs/media/showcase-guide-ko.webp)
 
-- **EX 스킬** · 현재 학생으로 B의 컷인을 재생하고 전투 모션까지 이어서 편집할 수 있습니다.
-- **배역과 합동 승리** · [배역 탭](https://kivotosrigstudio.github.io/web/?library=recast)에서 스토리 출연자와 배경을 바꿉니다. 합동 승리 연출에서는 위치를 유지하며 한 명씩 교체할 수 있습니다.
-- **카페** · 가구를 선택하고 각 자리에 학생을 배정합니다. 로컬 GLB나 ZIP 파일도 불러올 수 있습니다.
+## 배우와 부위를 한 화면에서 선택하기
 
-<details>
-<summary>스크린샷과 투명 GIF 보기</summary>
+| 목표 | 조작 |
+| --- | --- |
+| 같은 자세 비교 | B를 고르고 스페이스로 멈춘 뒤 A만 바꾸세요. 모션과 재생 위치가 유지됩니다. A → B는 A 본인의 모션을 불러옵니다. |
+| 의상이나 EX 찾기 | `/` 키로 이름, 의상, ID를 검색하세요. 필터에서 학원, 의상, 캐릭터 유형, 리소스를 조합하고 결과 보기를 누르세요. 별표로 즐겨찾기에 등록할 수 있습니다. |
+| 모션 탐색 | 모션에서 탐색할 캐릭터와 전투, 일상 등 분류를 고르세요. 클립을 선택하면 재생 중인 모션이 바뀝니다. |
+| 헤일로만 빌리기 | 헤일로에서 미카를 고르고 해당 행을 잠근 뒤 무작위 조합을 누르세요. 몸, 머리, 무기도 따로 고를 수 있습니다. 무기와 헤일로는 숨기거나 위치를 조절할 수 있습니다. |
+| 자세와 화면 조정 | 조정에서 부위별 혼합, 루트, 물리, 좌우 반전, 뼈대 매핑과 부착 위치를 바꿉니다. 무대에서 셰이딩, 외곽선, 조명, 그림자, 격자를 확인하세요. |
+| 캐릭터 들기 | 편성 들기를 선택하고 캐릭터를 끌었다가 놓으세요. 빈 곳을 끌면 시점이 회전합니다. |
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-halo-swap.png" alt="아루가 밴드 아이리의 키보드를 연주하며 미카의 별빛 헤일로를 착용한 장면" /><br />
-      <sub><strong>크로스 리그 악기 + 제공자 C 헤일로 교체</strong> · 아루 ← 아이리(밴드) <code>NonWeapon_Keyboard</code> + 미카 헤일로</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-guide-ko.webp" alt="스크린샷과 화살표가 포함된 13단계 사용 안내" /><br />
-      <sub><strong>도해 사용 안내 (<code>?</code>)</strong> · 단계 제목을 누르면 해당 부분이 확대됩니다. 3~6쪽에서 스토리 배역, 카메라 전환, 합동 승리와 동작 조합을 확인하세요.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-duo-victory.png" alt="드레스 히나와 드레스 아코 합동 승리 및 1:1 투명 뷰파인더" /><br />
-      <sub><strong>합동 승리 + 자동 1:1 원본 뷰파인더</strong> · 히나(드레스) &amp; 아코(드레스) · 투명 내보내기</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-dark-ja.png" alt="Studio 다크 테마, 소프트 조명 및 다국어 인터페이스" /><br />
-      <sub><strong>Studio 다크 + 소프트 조명 + 4개 국어 UI</strong> · 한 / 中 / 日 / EN 원클릭 전환</sub>
-    </td>
-  </tr>
-</table>
+## 합동 승리부터 3D 연출까지
 
-<div align="center">
-  <img src="docs/media/demo-duo-transparent.gif" alt="실제 내보낸 아루와 무츠키 합동 승리 투명 GIF" width="320" /><br />
-  <sub><strong>실제 프레임 정밀 투명 GIF 결과물</strong> · 아루 &amp; 무츠키 합동 승리 (25% 외곽선, 헤일로 테두리 제거, 깔끔한 투명 매트)</sub>
-</div>
+- **합동 → 합동 승리**에서 히나(드레스)와 아코(드레스)를 열고 각 슬롯의 몸을 눌러 배우를 바꾸세요. 상단에서 두 배우를 맞바꿔도 모션과 위치는 슬롯에 남습니다. 일반 슬롯은 더하기와 빼기로 조절합니다.
+- **합동 → 자유 편성**에서는 클립 1~4개를 추가하세요. 같은 컷이나 같은 승리 조합은 원래 배치를 유지할 수 있습니다. 로컬 파일에서 조합별로 `.joint.br` 또는 `.glb`를 지정하세요.
+- **카페**에서 다인용 가구만 표시하고 새해 테이블을 선택하세요. 주인공은 아루, 파트너 1은 아카네로 지정하고 상호작용을 재생하세요. 가져오기 영역에 GLB, ZIP 가구 팩, 파일 묶음도 놓을 수 있습니다.
+- **가구와 소품 → 무기와 소품**에서 모델 메시를 읽고 메시 그룹과 왼손 뼈대를 고른 뒤 소품만 부착하세요. 자세도 맞추려면 모션 B와 소품을 함께 불러오세요.
+- **3D 연출**에서 제어실 전체 장면을 2초에 멈추세요. 오른쪽 호시노 슬롯에서 몸을 아이리로 바꾸면 2번의 히나는 유지됩니다. 원본 카메라로 재생하고 자유 카메라로 뒷모습을 확인하세요. 지원되는 컷은 스튜디오에서 세밀하게 조정할 수 있습니다.
 
-</details>
+![제어실의 원본 카메라와 두 배역 슬롯](public/guide/ko/story.webp)
 
-## 로컬 실행
+## 투명 GIF와 소리 있는 영상 저장하기
 
-WebGL 2를 지원하는 브라우저가 필요합니다. 모델을 처음 불러올 때는 인터넷 연결이 필요합니다. 개발 환경은 Node.js 22.13 이상과 npm을 권장합니다.
+1. 마우스 왼쪽으로 끌어 회전하고 오른쪽으로 끌어 이동하세요. 휠로 확대하고 스페이스로 정지한 뒤 `←` / `→` 키로 한 프레임씩 이동합니다. 휴대폰 가로 모드에서는 양쪽 패널을 접고 가장자리에서 다시 열 수 있습니다.
+2. **내보내기**를 여세요. 3D 연출에서는 오른쪽 **이미지 및 영상 내보내기**를 사용합니다. 구도를 정하고 원본, 프리셋, 직접 지정한 해상도 중 하나를 고르세요. 프로필 사진은 1∶1을 써 보세요.
+3. **480 px, 15 fps, 투명, 3초 자르기**로 시작하세요. 시작과 끝을 확인한 뒤 고급 옵션에서 GIF 팔레트와 품질을 조절해 저장하세요. 한 장은 PNG, 연속 이미지는 PNG ZIP을 고릅니다.
+4. **음악**에서 곡을 미리 듣고 현재 배경 음악으로 설정하세요. 음악, 음성, 효과음의 크기를 맞추고 오디오 포함을 켜세요. 브라우저가 지원하는 MP4나 WebM으로 내보내세요. MP4의 투명 영역은 배경색으로 채워집니다. GIF는 무음입니다.
+
+![투명 배경과 3초 구간을 지정한 내보내기 화면](public/guide/ko/export.webp)
+
+## 내 컴퓨터에서 열기
+
+WebGL 2를 지원하는 브라우저가 필요합니다. 모델, 음악, 장면은 선택할 때 불러오므로 큰 장면은 처음 열 때 시간이 걸립니다. 배포된 설정으로 미리 보려면 Node.js 25와 npm을 사용하세요.
 
 ```sh
 git clone https://github.com/KivotosRigStudio/web.git
 cd web
 npm ci
-npm run dev
+npm run build:published
+npm run preview -- --mode published --base=/kivotos-rig-studio/
 ```
 
-Vite가 출력한 주소를 여세요. 테스트는 `npm test`, 빌드는 `npm run build`로 실행합니다. 외부 리소스가 필요한 테스트는 건너뛸 수 있습니다.
+Vite가 출력한 주소를 여세요. 공개 테스트는 `npm test`, GitHub Pages 빌드는 `npm run build -- --mode published --base=/web/`으로 실행합니다. 두 사이트는 같은 [데이터 버전](vite.config.ts)을 사용합니다. 저장소와 같은 위치에 프로젝트용 로컬 리소스 폴더가 있다면 `npm run build:local`과 `npm run preview:local`로 열고 `npm run test:local`로 검증할 수 있습니다. 소스만 내려받으면 전체 게임 리소스는 포함되지 않습니다.
 
-[EX](docs/jp-ex-development.md) · [Café](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [Furniture packs](tools/README-furniture-extract.md)
+[GitHub Pages](.github/workflows/pages.yml) · [Space](https://huggingface.co/spaces/8Cx4SQBvJJYvLt/kivotos-studio) · [실행 데이터](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-data) · [소스 미러](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-source)
 
-<details>
-<summary>개발 자료와 배포</summary>
+[EX](docs/jp-ex-development.md) · [Cafe](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [pack.json](tools/README-furniture-extract.md) · [Proxy](deploy/cloudflare-worker.js)
 
-## GitHub Pages
+## 피드백, 참고 자료 및 라이선스
 
-main에 푸시하면 [워크플로](.github/workflows/pages.yml)가 [스튜디오](https://kivotosrigstudio.github.io/web/)를 자동으로 배포합니다. 직접 배포하려면 [리소스 설정](docs/jp-ex-development.md)을 확인하세요.
+[오류를 신고](https://github.com/KivotosRigStudio/web/issues)할 때 브라우저, A와 B의 이름, 클립과 문제가 발생한 시점을 적어 주세요. 내보내기 문제는 형식, 크기, 프레임 속도도 알려 주세요. [PR](https://github.com/KivotosRigStudio/web/pulls)도 환영합니다. 개인 정보나 게임 리소스는 첨부하지 마세요.
 
-합동 승리 연출의 `.joint.br` 파일은 ‘합동 → 오프라인 파일 / 프록시’에서 열거나 [프록시](deploy/cloudflare-worker.js)를 통해 불러올 수 있습니다.
+[bluearchive.wiki](https://bluearchive.wiki/wiki/Models) · [BlueArchiveModels](https://github.com/lihaohong6/BlueArchiveModels) · [MirahezeDevScripts](https://github.com/lihaohong6/MirahezeDevScripts) · [SD_archive](https://github.com/dxsworks/SD_archive)
 
-</details>
+[Three.js](https://threejs.org/) · [React](https://react.dev/) · [Zustand](https://zustand-demo.pmnd.rs/) · [gifenc](https://github.com/mattdesl/gifenc) · [fflate](https://github.com/101arrowz/fflate) · [Mediabunny](https://mediabunny.dev/) · [Lucide](https://lucide.dev/)
 
-## 개발 참여
-
-[Issue](https://github.com/KivotosRigStudio/web/issues/new)에 기기, 브라우저, A와 B의 학생 이름, 모션 이름, 문제가 발생하는 시점을 적어 주세요. [PR](https://github.com/KivotosRigStudio/web/pulls)도 환영합니다. 게임 리소스나 개인정보는 첨부하지 마세요.
-
-## 🙏 크레딧 & 면책 조항
-
-- **3D 모델 소스:** [`bluearchive.wiki`](https://bluearchive.wiki/wiki/Models), [`lihaohong6/BlueArchiveModels`](https://github.com/lihaohong6/BlueArchiveModels), [`lihaohong6/MirahezeDevScripts`](https://github.com/lihaohong6/MirahezeDevScripts)
-- **합동 승리·애니메이션 조사 참고:** [`dxsworks/SD_archive`](https://github.com/dxsworks/SD_archive)
-
-> **면책 조항:** 본 프로젝트는 비공식·비영리 팬 메이드 웹 도구이며 NEXON Games 및 Yostar와 관련이 없습니다. 본 저장소에는 게임 모델 바이너리가 전혀 포함되어 있지 않습니다.
-
-## 📄 라이선스
+비공식 비영리 팬 프로젝트로 NEXON Games 및 Yostar와 관련이 없습니다. 블루 아카이브의 캐릭터, 모델, 일러스트, 애니메이션과 음원에 대한 권리는 각각의 권리자에게 있습니다. MIT 라이선스는 프로젝트 코드에 적용됩니다.
 
 [MIT License](LICENSE)

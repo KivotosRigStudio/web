@@ -62,8 +62,22 @@ test('hiding scenery preserves cut-in face donors and respects the original acto
   entry.faceDonor = { model: donor }
   assert.deepEqual(draw({ expressionSync: true, eyeSource: 'motionB', mouthSource: 'donorC' }),
     [300, undefined, driver, donor])
+  const mouth = {}, headMouths = []
+  entry.mouthDonor = { model: mouth }
+  const separate = { eyeSource: 'donorC', mouthSource: 'donorC', faceDonor: 'Hina', mouthDonor: 'Aru' }
+  assert.deepEqual(draw({ ...separate, mouthDonor: '' }).slice(2), [donor, undefined])
+  assert.deepEqual(draw(separate).slice(2), [donor, mouth])
+  entry.head = { swap: { donor: { ...actor, setExMouth: (...args) => headMouths.push(args) } } }
+  assert.deepEqual(draw(separate).slice(2), [undefined, undefined])
+  assert.deepEqual(headMouths.at(-1).slice(2), [donor, mouth])
+  entry.mouthDonor = { failed: true }
+  draw(separate)
+  const status = store.getState().runtime[slot.id].faceTextures
+  assert.deepEqual([status.donorStatus, status.eyeFailed, status.mouthFailed], ['error', false, true])
+  assert.deepEqual(headMouths.at(-1).slice(2), [donor, undefined])
   sampled.clip = skill
   assert.deepEqual(draw({ eyeSource: 'motionB', mouthSource: 'donorC' }).slice(2), [undefined, undefined])
+  assert.deepEqual(headMouths.at(-1).slice(2), [undefined, undefined])
   assert.equal(lighting.at(-1), false)
 })
 

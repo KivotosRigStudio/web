@@ -1,8 +1,10 @@
+import { furnitureGripSurface, type FurnitureGripSurface } from './FurnitureGripSurface'
 import { type AnimationClip, Box3, Group, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three'
 import { useStudioStore as store, type Slot, type StageSettings } from '../store/useStudioStore'
 import { decomposeRigTransform, rigBones, ModelLoader, type StudioModel } from './ModelLoader'
 import type { RetargetEngine } from './RetargetEngine'
 import { ClipPlayer } from './ClipPlayer'
+import { everydayCast, embeddedPartVisible } from './EmbeddedPropDefaults'
 import { mountCafeMirror } from './CafeMirror'
 import {
   gripProfile,
@@ -14,6 +16,7 @@ import {
   type Side,
 } from './GripCalibration'
 import { canonicalBoneName, weaponKey, weaponSourceKey } from './RigDefinition'
+import { AuthoredGearMotion, authoredGearBinding } from './AuthoredGearMotion'
 import type { HaloSettings, MountedProp, Transform } from './PropTypes'
 
 const rad = Math.PI / 180
@@ -60,6 +63,27 @@ function detachedHaloBinding(model: StudioModel, roots: Object3D[], head?: Objec
   return { root, frame: new Matrix4().compose(offset, parent.restWorldQuat, parent.restWorldScale) }
 }
 
+// A semantic group name alone is not enough: a cap may be tossed by hand or
+// mounted on a vehicle. Check the actually weighted joints, not the whole
+// skeleton palette (which often contains every bone in the character).
+function wornOnHead(mesh: Mesh) {
+  const onHead = (n: Object3D | null) => {
+    for (; n; n = n.parent) if (canonicalBoneName(n.name) === 'bip001_head') return true
+    return false
+  }
+  if (!(mesh instanceof SkinnedMesh)) return onHead(mesh.parent)
+  const indices = mesh.geometry.getAttribute('skinIndex'), weights = mesh.geometry.getAttribute('skinWeight')
+  if (!indices || !weights || indices.count !== weights.count) return false
+  const heads = mesh.skeleton.bones.map(onHead)
+  let used = false
+  for (let i = 0; i < weights.count; ++i) for (let k = 0; k < weights.itemSize; ++k) {
+    if (weights.getComponent(i, k) <= 1e-6) continue
+    if (!heads[indices.getComponent(i, k)]) return false
+    used = true
+  }
+  return used
+}
+
 function indexModel(model: StudioModel) {
   const bones = new Map(rigBones(model).map((b) => [canonicalBoneName(b.name), b]))
   const halos = new Set(model.haloNodes)
@@ -101,8 +125,11 @@ function indexModel(model: StudioModel) {
     ]),
   )
   const embeddedGroups = [...groups]
+  const headwear = new Set(embeddedGroups.filter(([name, meshes]) =>
+    /(?:^|[_ -])(?:hat|cap|beret|helmet|headwear|headband)(?=[_ .-]|$)/i.test(name) && meshes.every(wornOnHead),
+  ).map(([name]) => name))
   const detachedHalo = detachedHaloBinding(model, haloRoots, bones.get('bip001_head'))
-  return { bones, grips, groups, embeddedGroups, sockets, haloRoots, detachedHalo, keys, tracks, originals }
+  return { bones, grips, groups, embeddedGroups, headwear, sockets, haloRoots, detachedHalo, keys, tracks, originals }
 }
 function binding(model: StudioModel) {
   let data = bindings.get(model)
@@ -113,6 +140,7 @@ function binding(model: StudioModel) {
   return data
 }
 export const attachmentNames = (model: StudioModel) => [...binding(model).sockets.values()].map((n) => n.name)
+export const propHeadwear = (model: StudioModel): ReadonlySet<string> => binding(model).headwear
 export const propGroupNames = (model: StudioModel) => [...binding(model).groups.keys()]
 function subsetMeshes(model: StudioModel, subset: string) {
   if (subset === 'halo') return model.haloNodes.filter((node) => node instanceof Mesh)
@@ -130,8 +158,11 @@ function isolate(model: StudioModel, subset: string) {
 // samples the next pose. This also prevents offsets accumulating on paused frames.
 export class SlotProps {
   private readonly editedGrips: Object3D[] = []
+  private readonly inactiveTracks = new Set<Object3D>()
   private readonly savedPoses: { position: Vector3; rotation: Quaternion; scale: Vector3 }[] = []
   private readonly grasp = new WeaponGrasp()
+  private readonly gearMotion = new AuthoredGearMotion()
+  private readonly partWorld = new Matrix4()
   private readonly handMatrices = { r: new Matrix4(), l: new Matrix4() }
   private readonly hands: Record<Side, Matrix4 | undefined> = { r: undefined, l: undefined }
   private readonly reflection = new Matrix4().makeScale(-1, 1, 1)
@@ -166,7 +197,7 @@ export class SlotProps {
     this.editedGrips.length = this.savedPoses.length = 0
   }
   apply(slot: Slot, donor?: StudioModel, haloDonor?: StudioModel) {
-    this.setEmbedded(slot.embedded, slot.recast?.hideProps && this.actor !== this.motion)
+    this.setEmbedded(slot)
     const weapon = this.applyWeapon(slot, donor)
     if (
       weapon &&
@@ -200,9 +231,23 @@ export class SlotProps {
       this.place(model, bone, this.transform.matrix)
     }
   }
-  setEmbedded(embedded: Slot['embedded'], hideDefault = false) {
-    for (const [name, meshes] of binding(this.motion).embeddedGroups)
-      for (const mesh of meshes) this.motion.setPartEnabled(mesh, embedded[name] ?? !hideDefault)
+  setEmbedded(slot: Slot) {
+    const cross = this.actor !== this.motion
+    const data = binding(this.motion)
+    const everyday = everydayCast(slot, cross)
+    const hideDefault = cross && !!slot.recast?.hideProps
+    for (const [name, meshes] of data.embeddedGroups) {
+      const visible = embeddedPartVisible(slot, name, cross, data.headwear.has(name), everyday)
+      for (const mesh of meshes) this.motion.setPartEnabled(mesh, visible)
+    }
+    if (cross) {
+      const target = binding(this.actor)
+      const ownHead = !slot.headActor || slot.headActor === slot.actor
+      for (const name of target.headwear) {
+        const visible = everyday && ownHead && !hideDefault
+        for (const mesh of target.groups.get(name)!) this.actor.setPartEnabled(mesh, visible)
+      }
+    }
   }
   sourceModel(source: HaloSettings['source'], donor?: StudioModel) {
     switch (source) {
@@ -242,6 +287,7 @@ export class SlotProps {
     const model = this.sourceModel(w.source, donor)
     const enabled = w.source !== 'actorA' || slot.rig.showActorWeapon
     this.actor.setWeaponsEnabled(this.actor === model && enabled)
+    if (slot.actor.startsWith('NPC ')) this.actor.setEmbeddedWeaponHidden(this.actor !== model || !enabled)
     if (this.motion !== this.actor) this.motion.setWeaponsEnabled(this.motion === model && enabled)
     donor?.setWeaponsEnabled(donor === model && enabled)
     if (!model || !enabled) return
@@ -258,6 +304,11 @@ export class SlotProps {
     )
       return model
     const mirror = slot.rig.mirror
+    const followsMotion = model !== this.motion && w.attach === 'weaponTrack' && slot.rig.mixer.weapon === 'motionB'
+    const sourceProfiles = (followsMotion || align) ? gripProfile(this.motion).weapons : undefined
+    const displayProfiles = (followsMotion || align) ? gripProfile(model).weapons : undefined
+    this.inactiveTracks.clear()
+    if (model === this.actor && w.attach === 'rightHand') model.setWeaponsCollapsed(false)
     const stage = this.actor.root.parent
     stage?.updateWorldMatrix(true, false)
     if (stage) this.stageWorld.copy(stage.matrixWorld)
@@ -305,6 +356,22 @@ export class SlotProps {
           : track
       if (!source) continue
       source.updateWorldMatrix(true, false)
+      const trackKey = track && motion.keys.get(track)
+      const driver = trackKey ? sourceProfiles?.get(trackKey) : undefined
+      const displayGrip = displayProfiles?.get(key)
+      if (followsMotion && displayGrip && driver?.meshes.size) {
+        const authored = [...driver.meshes].some(mesh => this.motion.switchVisible(mesh))
+        const frame = align && model !== this.actor ? motion.tracks.get(track)! : undefined
+        const src = mirror ? oppositeHand(side) : side
+        const hand = frame && this.hands[src]
+        const spareReleased = !!hand && spare && driver.vertices.length &&
+          !this.grasp.contact.weapon(driver, frame!, this.position.setFromMatrixPosition(hand), src)
+        if (!authored || spareReleased) {
+          this.inactiveTracks.add(grip)
+          this.place(model, grip, this.target.compose(grip.position, grip.quaternion, this.scale.setScalar(0)))
+          continue
+        }
+      }
       let bindScale = (actorEdit || snap ? this.actor : this.motion).rest.get(source)?.restWorldScale
       if (snap) {
         const displayGrip = gripProfile(model).weapons.get(key)
@@ -319,9 +386,6 @@ export class SlotProps {
           bindScale = displayGrip!.bindScale
         }
       } else if (align && model !== this.actor) {
-        const trackKey = motion.keys.get(track)!
-        const driver = gripProfile(this.motion).weapons.get(trackKey)
-        const displayGrip = gripProfile(model).weapons.get(key)
         const frame = motion.tracks.get(track)!
         this.sourceFrame.copy(frame)
         if (mirror) this.sourceFrame.premultiply(this.reflection).multiply(this.reflection)
@@ -374,9 +438,27 @@ export class SlotProps {
       this.offset.elements[12] = w.position[0] / (Math.abs(bindScale?.x ?? 1) || 1)
       this.offset.elements[13] = w.position[1] / (Math.abs(bindScale?.y ?? 1) || 1)
       this.offset.elements[14] = w.position[2] / (Math.abs(bindScale?.z ?? 1) || 1)
+      this.partWorld.multiplyMatrices(this.target, this.offset)
+      const part = (followsMotion || align) && !mirror && !spare
+        ? authoredGearBinding(this.motion.activeVisibilityClip, this.motion, driver, model, displayGrip)
+        : undefined
+      // B can be its own displayed equipment. Capture the detached piece's
+      // original world position before moving the shared original root.
+      const child = part && !slot.rig.overrides[part.target.node.name] &&
+        this.gearMotion.transform(part, this.partWorld)
       grip.parent.updateWorldMatrix(true, false)
-      this.scratch.copy(grip.parent.matrixWorld).invert().multiply(this.target).multiply(this.offset)
+      this.scratch.copy(grip.parent.matrixWorld).invert().multiply(this.partWorld)
       this.place(model, grip, this.scratch)
+      if (part && child) this.place(model, part.target.node, child)
+    }
+    if (this.inactiveTracks.size && displayProfiles) {
+      for (const mesh of model.weaponMeshes) {
+        const owners = [...displayProfiles.values()].filter(weapon => weapon.meshes.has(mesh))
+        // A dual mesh can be weighted to two grips. Its other half must stay
+        // present; only its now-collapsed track can hide its own vertices.
+        if (owners.length && owners.every(weapon => this.inactiveTracks.has(weapon.node)))
+          model.setPartEnabled(mesh, false)
+      }
     }
     return model
   }
@@ -440,7 +522,10 @@ export class SlotProps {
     const follow = sameModel && parts && /^(group|scene|story)\//.test(slot.recast!.scene) &&
       !(this.actor !== this.motion && model.haloFollowTarget) &&
       this.unkeyedHalo(parts)
-    const detached = !slot.recast && !slot.jpEx ? binding(model).detachedHalo : undefined
+    // A native library entry samples the same GLB as the ordinary clip picker.
+    // An authored set/director or native EX retains its own placement.
+    const ordinary = !slot.recast || (!!slot.recast.nativeClip && !slot.recast.parts && !slot.recast.worldSpace)
+    const detached = ordinary && !slot.jpEx ? binding(model).detachedHalo : undefined
     // Use the clip actually sampled on this source, including imports,
     // chained actions and the separate halo donor's idle fallback.
     const clip = model.activeVisibilityClip
@@ -497,6 +582,7 @@ export class SlotProps {
 }
 
 interface Item {
+  authoredFurnitureClip?: string
   source: string | File
   subset: string
   anchor: Group
@@ -512,6 +598,9 @@ interface Item {
 export class PropManager {
   private items = new Map<string, Item>()
   private readonly retained = new Set<string>()
+  private readonly clothQueue: {engine:RetargetEngine; display:StudioModel|null; prop?:string}[] = []
+  private readonly furnitureSurfaces = new Map<StudioModel,FurnitureGripSurface|undefined>()
+
   private readonly gripLocal = new Matrix4()
   private readonly position = new Vector3()
   private readonly rotation = new Quaternion()
@@ -672,6 +761,9 @@ export class PropManager {
         }
         item.anchor.updateMatrixWorld(true)
         if (!item.model) continue
+        const key = kind === 'halo' ? 'loadedHalo' : 'loadedWeapon'
+        if (s.runtime[slot.id]?.[key] !== settings.donor)
+          s.updateRuntime(slot.id, { [key]: settings.donor })
         const { animations } = item.model
         const phase = slot.exBattle && entry?.engine?.sampled
         const clipTime = phase ? phase.time : time
@@ -687,6 +779,8 @@ export class PropManager {
         item.model.syncSwitchVisibility(clip)
       }
     }
+    this.clothQueue.length=0
+    this.furnitureSurfaces.clear()
     for (const slot of s.slots) {
       const entry = slots.get(slot.id)
       const props = entry?.props
@@ -694,7 +788,7 @@ export class PropManager {
       const donor = this.donor(slot.id)
       props.prepareWeapon(slot, donor)
       const weapon = props.apply(slot, donor, this.haloDonor(slot.id))
-      entry.engine?.finishCloth(weapon ?? null)
+      if(entry.engine)this.clothQueue.push({engine:entry.engine,display:weapon??null,prop:entry.group.visible && slot.recast?.scene.startsWith('furniture/') && slot.recast.originalActor && slot.recast.originalActor !== slot.actor ? slot.recast.ownedProp : undefined})
     }
     for (const prop of s.props) {
       const source = prop.file ?? resolve(prop.modelId)
@@ -706,6 +800,7 @@ export class PropManager {
       const rig = actor && binding(actor).sockets.has(canonicalBoneName(prop.bone)) ? actor : slot?.driver
       this.mount(item, prop, rig)
       const clip = item.model?.animations.find((c) => c.name === prop.clip)
+      item.authoredFurnitureClip = prop.syncAnimation ? clip?.name : undefined
       if (prop.syncAnimation && clip) {
         const at =
           s.timeline.loop && time > clip.duration && clip.duration
@@ -732,6 +827,23 @@ export class PropManager {
           }
         }
       }
+    }
+
+    // Furniture has now sampled its own animation for exactly this tick. Apply
+    // hand contact before the cloth pass so sleeves follow the corrected arms.
+    for(const {engine,display,prop} of this.clothQueue) {
+      if(prop && engine.needsFurnitureContact) {
+        const item=this.items.get(prop),model=item?.model,clip=item?.authoredFurnitureClip
+        if(model && clip) {
+          if(!this.furnitureSurfaces.has(model)) {
+            const surface=furnitureGripSurface(model,clip)
+            surface?.refresh();this.furnitureSurfaces.set(model,surface)
+          }
+          const surface=this.furnitureSurfaces.get(model)
+          if(surface)engine.applyFurnitureGrips(surface)
+        }
+      }
+      engine.finishCloth(display)
     }
     for (const [id, item] of this.items) {
       if (!retained.has(id)) this.drop(id)

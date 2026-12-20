@@ -49,7 +49,7 @@ export function ExportModal() {
       {job.status === 'busy' && (
         <>
           <div className="progress-info">
-            <span>{format === 'png' ? 'PNG ZIP' : format.toUpperCase()}</span>
+            <span>{format === 'png' ? 'PNG ZIP' : format==='still'?'PNG':format.toUpperCase()}</span>
             <code>
               {job.progress.current} / {job.progress.total} {t('frames')}
             </code>
@@ -72,12 +72,12 @@ export function ExportModal() {
         <>
           {format !== 'png' && (
             <div className="export-preview">
-              {format === 'gif' ? (
+              {format === 'gif' || format==='still' ? (
                 <img
                   src={job.result.url}
                   width={job.result.width}
                   height={job.result.height}
-                  alt={t('gifPreview')}
+                  alt={t(format==='still'?'preview':'gifPreview')}
                 />
               ) : (
                 <video src={job.result.url} controls loop autoPlay muted playsInline />
@@ -89,7 +89,7 @@ export function ExportModal() {
               {job.result.width} × {job.result.height}
             </b>
             <span>
-              {job.result.frames} {t('frames')} · {job.result.fps} FPS
+              {format==='still'?'PNG':job.result.frames+' '+t('frames')+' · '+job.result.fps+' FPS'}
             </span>
             <span title={job.result.bytes.toLocaleString() + ' B'}>
               {job.result.bytes < 1e6
@@ -108,11 +108,11 @@ export function ExportModal() {
                 'x' +
                 job.result.height +
                 '.' +
-                (format === 'png' ? 'zip' : format)
+                (format === 'png' ? 'zip' : format==='still'?'png':format)
               }
             >
               <Download size={15} />
-              {t(format === 'gif' ? 'downloadGif' : format === 'png' ? 'downloadZip' : format === 'mp4' ? 'downloadMp4' : 'downloadWebm')}
+              {format==='still'?t('savePng'):t(format === 'gif' ? 'downloadGif' : format === 'png' ? 'downloadZip' : format === 'mp4' ? 'downloadMp4' : 'downloadWebm')}
             </a>
           </footer>
         </>

@@ -1,0 +1,43 @@
+.studio-modes .studio-music {
+  display:inline-flex;flex:none;align-items:center;justify-content:center;gap:5px;min-width:42px;height:35px;
+  padding:0 9px;border:0;border-radius:9px;color:var(--text-secondary,#435f7f);font-size:13px;font-weight:600
+}
+.studio-modes .studio-music:is(:hover,[aria-pressed=true]) {background:var(--accent-soft,#dff2ff);color:var(--ink-accent,#007bcc)}
+dialog.music-panel {
+  position:fixed;inset:0;width:min(780px,95vw);max-height:94dvh;margin:auto;border:1px solid var(--line,#dce6f2);
+  border-radius:20px;box-shadow:0 20px 84px #1831513b;padding:18px;color:var(--text-primary,#163455);
+  background:var(--solid,#fff);font:500 14px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif
+}
+.music-panel::backdrop {background:#0c23495e;backdrop-filter:blur(4px)}
+.music-panel svg {width:17px;height:17px;flex:none}
+.music-panel header,.music-preview,.music-search,.music-list button,.music-panel button {display:flex;align-items:center;gap:10px}
+.music-panel button {cursor:pointer;border:0;font:inherit;border-radius:9px;padding:8px 10px;justify-content:center}
+.music-panel button:hover,.music-panel button[aria-pressed=true] {color:var(--ink-accent,#007dcc);background:var(--accent-soft,#e3f4ff)}
+.music-panel header {font-size:17px;margin-bottom:14px}
+.music-panel header>button,.music-panel output {margin-left:auto}
+.music-body {display:grid;grid-template-columns:205px minmax(0,1fr);gap:22px}
+.music-panel aside {display:flex;flex-direction:column;gap:15px;border-right:1px solid #9cb2c93d;padding-right:18px}
+.music-panel aside label {display:flex;flex-wrap:wrap;gap:8px;font-size:13px}
+.music-panel input[type=range],.music-panel audio {width:100%;accent-color:#009aef}
+.music-panel audio {height:34px}
+.music-panel aside button,.music-search {background:var(--control,#f2f6fc);font-weight:600}
+.music-panel aside > small { grid-column:1/-1; line-height:1.5; color:var(--text-secondary,#435f7f) }
+.music-current {font-size:12px;margin-top:auto;overflow-wrap:anywhere}
+.music-current strong {display:block;font-size:14px;margin-top:4px}
+.music-search {border-radius:10px;padding:10px 12px}
+.music-search input {flex:1;min-width:0;background:none;border:none;color:inherit;font:inherit}
+.music-search span,.music-list time,.music-list span {font-size:12px;color:var(--text-secondary,#5f7899);font-variant-numeric:tabular-nums}
+.music-list {height:clamp(200px,42vh,455px);overflow-y:auto;margin:8px 0}
+.music-list button {width:100%;padding:10px;justify-content:flex-start}
+.music-list span {min-width:46px}
+.music-list b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.music-list time {margin-left:auto}
+.music-preview {padding:6px 0 10px;font-size:13px}
+.music-preview strong {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-preview button {background:#008be4;color:#fff}
+.music-panel [role=alert] {color:#be4c18}
+@media(max-width:680px) {
+  .music-body {grid-template-columns:1fr;gap:12px}
+  .music-panel aside {display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0;padding:0}
+  .music-list {height:32vh}
+}

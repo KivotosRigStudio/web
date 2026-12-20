@@ -4,7 +4,7 @@ import {
   type KeyboardEvent as ReactKeyEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Link2, Pause, Play, Repeat2 } from 'lucide-react'
+import { Link2, Pause, Play, Repeat2, StepBack, StepForward, Square, RotateCcw, Maximize, Expand } from 'lucide-react'
 import { useStudioStore, useText } from '../store/useStudioStore'
 import { clipTiming } from '../engine/exportSpec'
 import { IconButton, SelectBox } from './shared'
@@ -34,8 +34,13 @@ export function TimelineDock() {
     end = trimEnd * duration,
     span = end - start
   const { frames } = clipTiming(timeline, fps)
+  const cutTime = useStudioStore(s => {
+    const main = s.slots.find(slot => slot.exBattle)
+    return main && s.runtime[main.id]?.clips.find(c => c.name===main.clip)?.duration
+  })
   const chainLabel = t('start') + ' → ' + t('end')
   const axis = useRef<HTMLDivElement>(null)
+  const seek = useStudioStore(s=>s.seek)
   const drag = useRef<{ id: number; thumb: Thumb; offset: number } | null>(null)
   const gap = Math.min(duration, 1 / fps)
   const bounds = {
@@ -134,6 +139,10 @@ export function TimelineDock() {
             <Play size={15} fill="currentColor" />
           )}
         </IconButton>
+        <IconButton label={t('stop')} disabled={!duration} onClick={()=>seek(start)}><Square size={14}/></IconButton>
+        <IconButton label={t('restart')} disabled={!duration} onClick={()=>{seek(start);set({playing:true})}}><RotateCcw size={15}/></IconButton>
+        <IconButton label={t('prev')} disabled={!duration} onClick={()=>seek(time-1/fps)}><StepBack size={15}/></IconButton>
+        <IconButton label={t('next')} disabled={!duration} onClick={()=>seek(time+1/fps)}><StepForward size={15}/></IconButton>
         <IconButton label={t('loop')} aria-pressed={loop} onClick={() => set({ loop: !loop })}>
           <Repeat2 size={16} />
         </IconButton>
@@ -161,6 +170,14 @@ export function TimelineDock() {
             </option>
           ))}
         </SelectBox>
+        <IconButton label={t('widen')} onClick={()=>{
+          const {ui,updateUI}=useStudioStore.getState()
+          const show=!ui.leftOpen&&!ui.rightOpen
+          updateUI({leftOpen:show,rightOpen:show&&window.innerWidth>900})
+        }}><Expand size={15}/></IconButton>
+        <IconButton label={t('fullscreen')} onClick={()=>void document.querySelector('.stage-surface')?.requestFullscreen()}>
+          <Maximize size={15}/>
+        </IconButton>
         <time>
           <b>{time.toFixed(2)}</b>
           <span> / {duration.toFixed(2)} s</span>
@@ -188,6 +205,8 @@ export function TimelineDock() {
               className="rail-fill"
               style={{ left: trimStart * 100 + '%', right: (1 - trimEnd) * 100 + '%' }}
             />
+            {cutTime !== undefined && cutTime>0 && cutTime<duration && <span className="ex-transition"
+              style={{left:cutTime/duration*100+'%'}} title={t('cutinPhase')+' → '+t('skillPhase')+' · '+cutTime.toFixed(2)+' s'} />}
             {(['trimStart', 'time', 'trimEnd'] as const).map((thumb) => (
               <span
                 key={thumb}

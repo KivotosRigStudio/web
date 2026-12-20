@@ -144,7 +144,21 @@ export class BodyColliders {
   readonly skinned = new Set<Object3D>()
   readonly hasSkin: boolean
   readonly up = new Vector3(0, 1, 0)
-  floorEnabled = true
+  // The environment and the sampled clip are separate: a raw director take
+  // can be picked from the ordinary actor list without any scene metadata.
+  private stageFloor = true
+  private sampleFloor = true
+  private floorClip?: string
+  get floorEnabled() { return this.stageFloor && this.sampleFloor }
+  set floorEnabled(value: boolean) { this.stageFloor = value }
+  setFloorClip(name?: string) {
+    if (this.floorClip === name) return
+    this.floorClip = name
+    // The original cut-in camera owns its space, which can be metres below
+    // preview y=0. Disable only the artificial plane, not body/self contact.
+    // Original, split and JP actor-prefixed names all retain this token.
+    this.sampleFloor = !/(?:^|[_. -])exs?[_ -]?cut[_ -]?in(?=$|[_. -]|\d)/i.test(name ?? '')
+  }
   readonly floorOrigin = new Vector3()
   private readonly normalMatrix = new Matrix3()
   private readonly closest = new Vector3()

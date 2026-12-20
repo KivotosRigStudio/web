@@ -1,13 +1,15 @@
-export type Aspect = '1:1' | '4:3' | '16:9' | 'free'
+export type Aspect = `${number}:${number}` | 'free'
 export type PaletteQuality = 'fast' | 'balanced' | 'crisp'
-export type ExportFormat = 'gif' | 'png' | 'webm' | 'mp4'
+export type ExportFormat = 'gif' | 'png' | 'still' | 'webm' | 'mp4'
 export function exportFps(format: ExportFormat, requested: number) {
   // Browsers extend GIF frame delays below 20 ms to 100 ms.
   return format === 'gif' ? Math.min(requested, 50) : requested
 }
 export interface ExportSettings {
   aspect: Aspect
-  resolution: 'original' | 256 | 360 | 480 | 512 | 720
+  resolution: 'original' | number
+  audio?: boolean
+  effects?: boolean
   fps: number
   background: 'stage' | 'transparent' | 'solid'
   solidColor: string

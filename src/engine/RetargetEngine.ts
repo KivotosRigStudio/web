@@ -1,3 +1,8 @@
+import { palmPoint, type FurnitureGripSurface } from './FurnitureGripSurface'
+import { BorrowedRotationLinks } from './RecastNativeRotations'
+import { sourceBoneKey, weightedOwner, RigBinding, bonePath, mapBranches } from './RigBinding'
+import { EmbeddedPropPlayback } from './EmbeddedPropPlayback'
+import { RiderGeometry } from './RiderGeometry'
 import {
   AnimationClip,
   DetachedBindMode,
@@ -25,6 +30,7 @@ import {
 } from './RigDefinition'
 import { bodyColliders, ColliderGroup, type BodyColliders, type DynamicCapsule } from './BodyColliders'
 import { SpringBoneSolver } from './SpringBoneSolver'
+import { FloorTrain, isTrainWalk, weightedTrainTips } from './FloorTrain'
 import { rootGarment } from './ClothTopology'
 import { torsoAccessoryAnchor } from './TorsoAccessories'
 import { decomposeRigTransform, rigBones, type StudioModel } from './ModelLoader'
@@ -46,6 +52,7 @@ import {
   type WeaponGrip,
 } from './GripCalibration'
 import { KimonoDrape } from './KimonoDrape'
+import { AuthoredGearMotion, authoredGearBinding } from './AuthoredGearMotion'
 import { SkirtClearance } from './SkirtClearance'
 import { ClipPlayer } from './ClipPlayer'
 export { ClipPlayer } from './ClipPlayer'
@@ -53,17 +60,20 @@ export { ClipPlayer } from './ClipPlayer'
 const fuukaCookingCutins = new Set(['JP fuuka_original_ex1_cutin', 'JP ch0177_ex1_cutin'])
 
 function indexRig(model: StudioModel) {
-  return rigBones(model).map((node) => {
-    const key = canonicalBoneName(node.name),
+  const bones=rigBones(model), owner=weightedOwner(bones,model.bodyMeshes)
+  return bones.map((node) => {
+    const key = sourceBoneKey(node),
       rest = model.rest.get(node)!
     let ancestor: Object3D | null = node
     let group = classifyBone(key)
-    while (ancestor && canonicalBoneName(ancestor.name) !== 'bip001') {
+    while (ancestor && sourceBoneKey(ancestor) !== 'bip001') {
       if (weaponKey.test(canonicalBoneName(ancestor.name))) group = 'weapon'
       ancestor = ancestor.parent
     }
     return {
       node,
+      primaryWeight: owner.has(node),
+      path: bonePath(node, model.root),
       character: !!ancestor || weaponKey.test(key),
       key,
       mirroredKey: mirrorBoneName(key),
@@ -95,7 +105,7 @@ const twistKey = /^bip001_([lr])_(upperarm|forearm|thigh)_twist$/
 
 // Express the anatomical axis in the reference joint's bind frame. This also
 // works when a sleeve helper is a sibling of the wrist, or precedes the hand.
-function twistBinding(key: string, joints: Map<string, Joint>) {
+function twistBinding(key: string, joints: ReadonlyMap<string, Joint>) {
   const match = twistKey.exec(key)
   if (!match) return
   const [, side, limb] = match
@@ -137,8 +147,9 @@ type Mouth = ReturnType<typeof mouths>[number]
 
 class SampledRig {
   readonly joints: Joint[]
-  readonly byKey: Map<string, Joint>
-  readonly byName: Map<string, Joint>
+  readonly binding: RigBinding<Joint>
+  readonly byKey: ReadonlyMap<string, Joint>
+  readonly byName: ReadonlyMap<string, Joint>
   readonly mouths: Mouth[]
   readonly root: Object3D
   readonly player: ClipPlayer
@@ -180,8 +191,9 @@ class SampledRig {
       for (const j of this.joints) j.node = copies.get(j.node)!
       for (const m of this.mouths) m.mesh = copies.get(m.mesh) as Mesh
     }
-    this.byKey = new Map(this.joints.map((j) => [j.key, j]))
-    this.byName = new Map(this.joints.map((j) => [j.node.name, j]))
+    this.binding = new RigBinding(this.joints)
+    this.byKey = this.binding.byKey
+    this.byName = this.binding.byName
     this.player = new ClipPlayer(this.root)
     if (model.restGroundOffset.y > 0.05)
       this.carrier = this.root.getObjectByProperty('name', 'character_root')
@@ -302,14 +314,47 @@ function visibleMeshes(meshes: Iterable<Mesh>) {
 }
 
 export class RetargetEngine {
+  private readonly riderGeometry?: RiderGeometry
+  private readonly embedded?: EmbeddedPropPlayback
+  private readonly originalRotations?: BorrowedRotationLinks
+  private furniturePending = false
+  private readonly furniturePalm = new Vector3()
+  private readonly furnitureActorPalm = new Vector3()
+  private readonly furnitureElbow = new Vector3()
+  get needsFurnitureContact() { return this.furniturePending && !!this.lastRig?.gripIK && !this.lastRig.mirror }
+  /** Requires the sampled surface of the authored furniture for this same seat/time. */
+  applyFurnitureGrips(surface: FurnitureGripSurface) {
+    if (!this.needsFurnitureContact) return
+    this.furniturePending = false
+    const rig=this.lastRig!
+    for (const side of sides) {
+      const hand=this.motion.byKey.get('bip001_'+side+'_hand')?.node
+      const elbow=this.motion.byKey.get('bip001_'+side+'_forearm')?.node
+      const actor=this.arms[side]?.hand
+      if(!hand || !elbow || !actor || this.locked[side] || !this.canSolve(side,rig))continue
+      palmPoint(hand,this.furniturePalm)
+      const length=this.goal.setFromMatrixPosition(hand.matrixWorld).distanceTo(elbow.getWorldPosition(this.furnitureElbow))
+      const strength=surface.strength(this.furniturePalm,length)
+      if(strength<.001)continue
+      palmPoint(actor,this.furnitureActorPalm)
+      this.goal.setFromMatrixPosition(actor.matrixWorld).sub(this.furnitureActorPalm).add(this.furniturePalm)
+      if(this.solveHand(side,this.goal,strength,rig))this.locked[side]=true
+    }
+  }
+
+
   private readonly targets: Joint[]
-  private readonly byKey: Map<string, Joint>
+  private readonly binding: RigBinding<Joint>
+  private readonly maps = new WeakMap<SampledRig, Map<Joint, Joint>[]>()
+  private readonly byKey: ReadonlyMap<string, Joint>
   private readonly twistChildren = new Map<Joint, Object3D>()
   private readonly twistChildWorld = new Matrix4()
   private readonly twistAxes = new Map<Joint, Vector3>()
   private readonly driverTwists = new Map<string, NonNullable<ReturnType<typeof twistBinding>>>()
   private readonly limbBasis = new Map<Joint, (Quaternion | undefined)[]>()
   private readonly upperArms: Joint[]
+  private floorTrain?: FloorTrain
+  private floorTrainOn=false
   private readonly boundAccessories: { node: Object3D; anchor: Object3D; relativeToAnchor: Matrix4 }[] = []
   private readonly nativeFootwear: {
     node: Object3D
@@ -325,6 +370,7 @@ export class RetargetEngine {
   private readonly collapsedMeshes = new Set<Mesh>()
   private readonly collapsedKeys = new Set<string>()
   private readonly grasp = new WeaponGrasp()
+  private readonly gearMotion = new AuthoredGearMotion()
   private readonly ik = new ArmIKSolver()
   private readonly arms: Partial<Record<Side, ArmChain>> = {}
   private readonly ikOptions = { clavicleMuted: false }
@@ -385,6 +431,7 @@ export class RetargetEngine {
   private nativeModified = false
   private lastRig?: RigSettings
   private authoredClip?: AnimationClip
+  private sourcePhysicsClip?: AnimationClip
   private readonly animatedBones = new WeakMap<AnimationClip, Set<string>>()
   private springExclusions = new Set<Object3D>()
   spring: SpringBoneSolver
@@ -409,7 +456,8 @@ export class RetargetEngine {
     this.animations = [...clips.values()]
     this.motion = new SampledRig(driverModel)
     this.targets = indexRig(actorModel)
-    this.byKey = new Map(this.targets.map((j) => [j.key, j]))
+    this.binding = new RigBinding(this.targets)
+    this.byKey = this.binding.byKey
     this.upperArms = this.targets.filter((j) => /^bip001_[lr]_upperarm$/.test(j.key))
     this.colliders = bodyColliders(actorModel)
     this.bindDetachedFootwear()
@@ -483,7 +531,8 @@ export class RetargetEngine {
         const idleRoot = new Object3D()
         const idleNames = new Set<string>()
         for (const { node } of calibrated) {
-          const ref = reference.byName.get(node.name)!.node
+          const ref = reference.byName.get(node.name)?.node
+          if (!ref) continue
           const base = new Object3D()
           base.name = node.name
           base.position.copy(ref.position)
@@ -507,9 +556,8 @@ export class RetargetEngine {
           const relativeToAnchor = new Matrix4()
             .compose(hip.restWorldPos, hip.restWorldQuat, hip.restWorldScale).invert()
             .multiply(this.frame.compose(bind.restWorldPos, bind.restWorldQuat, bind.restWorldScale))
-          if (reference) relativeToAnchor
-            .copy(reference.byKey.get('bip001_pelvis')!.node.matrixWorld).invert()
-            .multiply(reference.byName.get(node.name)!.node.matrixWorld)
+          const rp = reference?.byKey.get('bip001_pelvis'), rn = reference?.byName.get(node.name)
+          if (rp && rn) relativeToAnchor.copy(rp.node.matrixWorld).invert().multiply(rn.node.matrixWorld)
           this.boundAccessories.push({ node, anchor: pelvis.node, relativeToAnchor })
           continue
         }
@@ -526,7 +574,9 @@ export class RetargetEngine {
         }
         this.boundAccessories.push({ node, anchor, relativeToAnchor })
       }
-      reference?.player.dispose()
+      const walk=actorModel.animations.find(c=>/(?:^|_)Cafe_Walk$/i.test(c.name))
+      if(reference && walk && pelvis)this.floorTrain=FloorTrain.build(reference,walk,detached,pelvis.node,tips=>weightedTrainTips(actorModel.bodyMeshes,tips))
+      if(!this.floorTrain)reference?.player.dispose()
     }
     for (const dst of this.targets) {
       const target = twistBinding(dst.key, this.byKey)
@@ -600,6 +650,9 @@ export class RetargetEngine {
         driverModel.setPartEnabled(mesh, false)
       driverModel.setWeaponsEnabled(false)
       driverModel.setHalosEnabled(false)
+      this.riderGeometry = new RiderGeometry(actorModel, driverModel)
+      this.embedded = new EmbeddedPropPlayback(actorModel, driverModel)
+      if (actorModel.sourceRotations?.length) this.originalRotations = new BorrowedRotationLinks(actorModel.root, actorModel.sourceRotations)
       for (const mesh of actorModel.propMeshes) actorModel.setPartEnabled(mesh, false)
     }
   }
@@ -661,10 +714,13 @@ export class RetargetEngine {
     }
   }
   reset(keepSpring = false) {
+    this.riderGeometry?.restore()
     this.skirtClearance?.restore()
     this.clothPending = false
     this.activeCapsules.length = 0
     this.colliders.setDynamicCapsules(this.activeCapsules)
+    this.originalRotations?.restore()
+    this.embedded?.restore()
     this.restoreProps()
     this.resetArmHistory()
     if (!keepSpring) this.spring.reset()
@@ -690,28 +746,36 @@ export class RetargetEngine {
       const key = weaponSourceKey(j.key, rig.mirror, source.byKey)
       return key ? source.byKey.get(key) : undefined
     }
-    return source.byKey.get(rig.mirror ? j.mirroredKey : j.key)
+    let maps = this.maps.get(source)
+    if (!maps) {
+      maps = [false, true].map(mirror => mapBranches(this.binding, source.binding, mirror))
+      this.maps.set(source, maps)
+    }
+    return maps[Number(rig.mirror)].get(j)
   }
-  private configure(rig: RigSettings, authoredClip?: AnimationClip) {
+  private configure(rig: RigSettings, authoredClip?: AnimationClip, physicsClip?: AnimationClip) {
+    this.sourcePhysicsClip = physicsClip
+    const exclusionClip = authoredClip ?? physicsClip
     this.authoredClip = authoredClip
     const spring = rig.spring
     this.uneditedSpring = spring.stiffness === defaultSpring.stiffness && spring.damping === defaultSpring.damping &&
       spring.gravity === defaultSpring.gravity && spring.wind === 0
-    let animated = authoredClip && this.animatedBones.get(authoredClip)
-    if (authoredClip && !animated) {
-      animated = new Set(authoredClip.tracks.filter(track => /\.(?:position|quaternion|scale)$/.test(track.name))
+    let animated = exclusionClip && this.animatedBones.get(exclusionClip)
+    if (exclusionClip && !animated) {
+      animated = new Set(exclusionClip.tracks.filter(track => /\.(?:position|quaternion|scale)$/.test(track.name))
         .map(track => track.name.slice(0, track.name.lastIndexOf('.'))))
-      this.animatedBones.set(authoredClip, animated)
+      this.animatedBones.set(exclusionClip, animated)
     }
     const native = this.actorModel === this.driverModel
     const excluded = new Set<Object3D>()
     for (const j of this.targets) {
       const override = rig.overrides[j.node.name]
       if (
+        (this.floorTrainOn && this.floorTrain?.nodes.has(j.node)) ||
         override?.source ||
         override?.rotation ||
         override?.muted ||
-        (native && (kimonoHemKey.test(j.key) || animated?.has(j.node.name))) ||
+        (native && (kimonoHemKey.test(j.key) || (authoredClip || this.actorModel.sourcePhysics?.has(j.node)) && animated?.has(j.node.name))) ||
         (!native && this.sourceJoint(j, rig, this.motion))
       )
         excluded.add(j.node)
@@ -730,6 +794,7 @@ export class RetargetEngine {
         excluded,
         rig.spring,
         this.colliders,
+        this.actorModel.sourcePhysics,
       )
       this.kimonoDrape = native ? undefined : new KimonoDrape(this.actorModel, this.spring.particles, this.colliders)
     }
@@ -752,9 +817,14 @@ export class RetargetEngine {
     deferCloth = false,
     performanceClip?: AnimationClip,
     performanceTime?: number,
+    beforeGrips?: (clip: AnimationClip | undefined, time: number) => void,
   ) {
+    this.riderGeometry?.releasePose()
     this.clothDt = Number.isFinite(dt) ? dt : 0
+    this.furniturePending = this.actorModel !== this.driverModel
     this.groundedContact.l = this.groundedContact.r = false
+    this.originalRotations?.restore()
+    this.embedded?.restore()
     this.restoreProps()
     this.skirtClearance?.restore()
     this.spring.restore()
@@ -770,11 +840,19 @@ export class RetargetEngine {
     )
     this.sampled = at
     const clip = performanceClip ?? at?.clip
+    this.colliders?.setFloorClip(clip?.name)
     // Raw prefab clips already contain their baked hair, robe and gear motion.
     // Simulate only bones without an authored transform on the active clip.
     const authoredClip = this.actorModel === this.driverModel && this.actorModel.bakedAnimations ? clip : undefined
-    if (rig !== this.lastRig || this.authoredClip !== authoredClip) this.configure(rig, authoredClip)
-    this.motion.sample(clip, performanceTime ?? at?.time ?? 0)
+    const physicsClip = this.actorModel === this.driverModel && this.actorModel.sourcePhysics?.size ? clip : undefined
+    const trainOn=!!this.floorTrain && performanceClip===undefined && rig.mixer.legs==='motionB' && rig.mixer.torso==='motionB' && isTrainWalk(clip)
+    const trainChanged=this.floorTrainOn!==trainOn
+    this.floorTrainOn=trainOn
+    if (rig !== this.lastRig || this.authoredClip !== authoredClip || this.sourcePhysicsClip !== physicsClip || trainChanged)
+      this.configure(rig, authoredClip, physicsClip)
+    if(trainOn && clip)this.floorTrain!.sample((at?.time??0)/Math.max(1e-8,clip.duration))
+    const clipTime = performanceTime ?? at?.time ?? 0
+    this.motion.sample(clip, clipTime)
     if (this.idleMotion) {
       const { player, clip } = this.idleMotion
       // Ping-pong also preserves continuity for idle tracks whose end keys
@@ -787,6 +865,9 @@ export class RetargetEngine {
     const authoredHandContacts = !native && rig.gripIK && !!clip && fuukaCookingCutins.has(clip.name)
     this.driverModel.syncSwitchVisibility(performanceTime !== undefined ? clip : at?.clip)
     if (!native) this.actorModel.syncSwitchVisibility()
+    // A source renderer window changes which joint is a valid contact, not
+    // just what is drawn. Resolve it on this sample before constraints.
+    beforeGrips?.(clip, clipTime)
     const mixActor = Object.values(rig.mixer).includes('actorA')
     const direct =
       native &&
@@ -844,7 +925,12 @@ export class RetargetEngine {
         if (!native && rig.antiClip) this.clearFreeArms(rig)
       }
       if (native) this.moveAuthoredFootwear(rig)
-      else this.anchorAccessories(rig)
+      else {
+        this.anchorAccessories(rig)
+        this.originalRotations?.apply(rig)
+        if (clip) this.embedded?.apply(clip, rig, performanceTime === undefined)
+        if(this.riderGeometry?.apply(clip,rig,performanceTime ?? at?.time ?? 0))this.anchorAccessories(rig,true)
+      }
       if (!rig.expressionSync || rig.mixer.face === 'rest') {
         for (const m of this.actorMouths) copyWeights(m.mesh, m.bind)
       } else (rig.mixer.face === 'actorA' ? this.secondaryMouths : this.motionMouths)?.apply()
@@ -991,7 +1077,8 @@ export class RetargetEngine {
         this.anchorAtBind(target.node, nearest.node)
         continue
       }
-      const foot = this.motion.byKey.get(nearest.key)!, shoe = this.motion.byKey.get(target.key)!
+      const foot = this.motion.byKey.get(nearest.key), shoe = this.motion.byKey.get(target.key)
+      if (!foot || !shoe) continue
       const otherFoot = this.motion.byKey.get(nearest.mirroredKey)
       const otherShoe = this.motion.byKey.get(target.mirroredKey)
       const mirrored = otherFoot && otherShoe ? {
@@ -1025,11 +1112,15 @@ export class RetargetEngine {
     this.boundAccessories.push({ node, anchor, relativeToAnchor })
   }
 
-  private anchorAccessories(rig: RigSettings) {
+  private anchorAccessories(rig: RigSettings, onlyHalo=false) {
+    if(!onlyHalo&&this.floorTrainOn)this.floorTrain!.prepare(this.stageInverse,rig.offset[1])
     for (const { node, anchor, relativeToAnchor } of this.boundAccessories) {
+      if(onlyHalo&&!/^HaloRoot$/i.test(node.name))continue
       const override = rig.overrides[node.name]
       if (override?.muted || override?.source) continue
-      this.placeWorld(node, this.world.multiplyMatrices(anchor.matrixWorld, relativeToAnchor))
+      this.world.multiplyMatrices(anchor.matrixWorld, relativeToAnchor)
+      if(this.floorTrainOn)this.floorTrain!.blend(node,this.world,this.stage,this.stageInverse)
+      this.placeWorld(node,this.world)
       if (override?.rotation) {
         this.rotateLocal(node, override.rotation)
         node.updateWorldMatrix(false, true)
@@ -1109,11 +1200,19 @@ export class RetargetEngine {
     rig: RigSettings,
     active: boolean,
     node?: Object3D,
+    display = this.actorModel,
   ) {
     if (!this.weaponVisible(this.driverModel, driver) || weaponCollapsed(track.scale, driver.bindScale))
       return
+    const part = !rig.mirror ? authoredGearBinding(
+      this.sampled?.clip, this.driverModel, driver, display, target,
+    ) : undefined
+    const canUsePart = part && !rig.overrides[part.target.node.name]
     const side = this.grasp.primary(target.key, driver, track.matrix, this.driverHands, rig.mirror)
-    if (!side) return
+    if (!side) {
+      if (node && canUsePart) this.gearMotion.apply(part)
+      return
+    }
     const hand = this.actorHand(side)
     if (!hand) return
     const src = rig.mirror ? oppositeHand(side) : side
@@ -1144,6 +1243,7 @@ export class RetargetEngine {
         this.placed.copy(node.matrixWorld)
       }
     }
+    if (node && canUsePart) this.gearMotion.apply(part)
     if (!active) return
     if (!node) {
       let frame = this.borrowedFrames.get(target)
@@ -1154,8 +1254,25 @@ export class RetargetEngine {
     this.locked[side] = true
     const secondary = oppositeHand(side),
       opposite = oppositeHand(src)
-    if (target.key !== 'bip001_weapon' || !this.canSolve(secondary, rig)) return
+    if (!this.canSolve(secondary, rig)) return
+    const singleDisplay = target.key === 'bip001_weapon'
     let weight = this.grasp.weights[secondary]
+    const sourcePalm = this.driverHands[opposite]
+    if (canUsePart && sourcePalm && (singleDisplay || track.key === 'bip001_weapon')) {
+      const sourceHand = this.pos.setFromMatrixPosition(sourcePalm)
+      // When a single source is mapped onto a dual display, the other hand is
+      // free for the real detached piece only if there is no spare grip there.
+      const spareHeld = !singleDisplay && this.grasp.contact.weapon(driver, track.matrix, sourceHand, opposite)
+      if (!spareHeld) {
+        const contact = this.gearMotion.contact(this.goal, part, this.placed, sourceHand.applyMatrix4(this.stage))
+        if (contact) {
+          this.locked[secondary] = this.solveHand(secondary, this.goal, contact, rig)
+          if (node) this.placeWorld(node, this.placed)
+          return
+        }
+      }
+    }
+    if (!singleDisplay) return
     if (track.key === target.key) {
       if (!weight) return
       this.grasp.support(
@@ -1231,6 +1348,18 @@ export class RetargetEngine {
       }
       if (spare) {
         const side = dst.key.endsWith('_l') ? 'l' : 'r'
+        const src = rig.mirror ? oppositeHand(side) : side
+        const palm = this.driverHands[src]
+        // A spare has no counterpart track. Do not invent a second object
+        // following a hand the source has deliberately released.
+        if (rig.gripIK && driver?.vertices.length && palm &&
+            !this.grasp.contact.weapon(driver, track.matrix, this.pos.setFromMatrixPosition(palm), src)) {
+          this.collapsedKeys.add(dst.key)
+          this.world.multiplyMatrices(this.stage, track.matrix)
+          this.world.scale(this.scale.setScalar(0))
+          this.placeWorld(dst.node, this.world)
+          continue
+        }
         this.spareWeapon(dst, side, rig)
         if (override?.rotation) {
           this.rotateLocal(dst.node, override.rotation)
@@ -1266,12 +1395,18 @@ export class RetargetEngine {
             source &&
             this.weaponVisible(this.driverModel, source) &&
             !weaponCollapsed(primary.scale, primary.rest.restWorldScale)
-          )
-            this.locked[target.key.endsWith('_l') ? 'l' : 'r'] = true
+          ) {
+            const side = target.key.endsWith('_l') ? 'l' : 'r'
+            const src = rig.mirror ? oppositeHand(side) : side
+            const palm = this.driverHands[src]
+            if (!source.vertices.length || !palm ||
+                this.grasp.contact.weapon(source, primary.matrix, this.pos.setFromMatrixPosition(palm), src))
+              this.locked[side] = true
+          }
           continue
         }
         const track = this.motion.byKey.get(key)
-        if (track) this.alignWeapon(target, sources.get(key)!, track, rig, true)
+        if (track) this.alignWeapon(target, sources.get(key)!, track, rig, true, undefined, display)
       }
     }
     if (!this.collapsedKeys.size) return false
@@ -1631,7 +1766,7 @@ export class RetargetEngine {
       this.pos
         .multiplyScalar(Math.abs(height) > 1e-6 ? this.actorModel.hipRestHeight / height : 1)
         .add(dst.rest.restWorldPos)
-      if (this.actorModel !== this.driverModel) this.pos.sub(this.actorModel.restGroundOffset)
+      if (this.actorModel !== source.model) this.pos.sub(this.actorModel.restGroundOffset)
     } else {
       this.pos.copy(src.pos)
       if (rig.mirror) this.pos.x *= -1
@@ -1676,11 +1811,13 @@ export class RetargetEngine {
     q.set(q.x, -q.y, -q.z, q.w)
   }
   dispose() {
+    this.riderGeometry?.dispose()
     this.reset()
     this.actorModel.setWeaponsCollapsed(false)
     if (this.nativeModified) this.motion.restoreNative()
     this.motion.player.dispose()
     this.idleMotion?.player.dispose()
+    this.floorTrain?.dispose()
     this.secondary?.player.dispose()
     if (this.actorModel !== this.driverModel) {
       for (const mesh of this.driverModel.meshGroups.keys()) this.driverModel.setPartEnabled(mesh, true)

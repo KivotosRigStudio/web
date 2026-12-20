@@ -1,3 +1,4 @@
+import type { ChainPhysics } from './AuthorPhysics'
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { ColliderGroup, collisionMasks, type BodyColliders, type PointContact } from './BodyColliders'
 import { buildRings, discoverCloth, type ClothJoint, type RingEdge } from './ClothTopology'
@@ -18,7 +19,11 @@ const response = {
 }
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0)
 
+const tuned = (value: number, control: number) => control <= 0.55
+  ? value * control / 0.55 : value + (1 - value) * (control - 0.55) / 0.45
+
 interface Particle extends ClothJoint {
+  author?: ChainPhysics
   hubPosition: Vector3
   hubQuaternion: Quaternion
   restOutwardLocal?: Vector3
@@ -85,6 +90,7 @@ export class SpringBoneSolver {
     exclude: ReadonlySet<Object3D>,
     public settings: SpringSettings,
     readonly colliders?: BodyColliders,
+    readonly profiles?: ReadonlyMap<Object3D, ChainPhysics>,
   ) {
     const phases = new Map<Object3D, number>()
     this.particles = discoverCloth(bones, rest, exclude, colliders).map((joint) => {
@@ -116,6 +122,11 @@ export class SpringBoneSolver {
           : undefined
       return {
         ...joint,
+        // A joint drives its outgoing link. Prefer the child's particle on
+        // an unambiguous single-child chain; keep the current node for tips.
+        author: profiles?.has(joint.bone)
+          ? ((joint.bone.children.length === 1 && profiles.get(joint.bone.children[0])) || profiles.get(joint.bone))
+          : undefined,
         kimonoHem: kimonoHemKey.test(canonicalBoneName(joint.bone.name)),
         hubPosition: new Vector3(),
         hubQuaternion: new Quaternion(),
@@ -304,7 +315,11 @@ export class SpringBoneSolver {
       if (dynamic) {
         const maxStepMove = 0.012 * p.scale
         const material = response[p.bangs && p.material === 'hair' ? 'bangs' : p.material]
-        const retention = Math.pow(1 - damping, material.damping)
+        const authored = p.author
+        // Preserve the authored per-tick response when sampling at 120 Hz.
+        // The Studio sliders remain relative adjustments (0.55 = neutral).
+        const retention = authored ? Math.pow(1 - tuned(authored.damping, damping), h * authored.hz)
+          : Math.pow(1 - damping, material.damping)
         this.turn.copy(this.hubRotation).multiply(p.hubQuaternion.invert())
         const angle = this.identity.angleTo(this.turn)
         if (angle > 1e-9) {
@@ -315,7 +330,7 @@ export class SpringBoneSolver {
         const transport = this.difference.setFromMatrixPosition(p.hub.matrixWorld).sub(p.hubPosition)
         // A discontinuous root shift carries the cloth with it. Keep at most
         // one bounded step of relative inertia, even across a loop or teleport.
-        transport.multiplyScalar(1 - Math.min(0.45, maxStepMove / Math.max(1e-9, transport.length())))
+        transport.multiplyScalar(1 - Math.min(authored ? 1 - authored.inert : 0.45, maxStepMove / Math.max(1e-9, transport.length())))
         p.current.add(transport)
         p.previous.add(transport)
         const velocity = this.difference.subVectors(p.current, p.previous).clampLength(0, maxStepMove)
@@ -325,15 +340,26 @@ export class SpringBoneSolver {
           .addScaledVector(velocity, retention)
           .addScaledVector(
             this.difference.subVectors(this.goal, p.current),
-            (0.012 + 0.16 * k) * p.stiffnessScale * waistPull,
+            authored ? 1 - Math.pow(1 - tuned(authored.elasticity, k), h * authored.hz) :
+              (0.012 + 0.16 * k) * p.stiffnessScale * waistPull,
           )
         const gust = Math.sin(1.7 * this.phase) + 0.4 * Math.sin(3.1 * this.phase + p.phaseOffset)
         const flutter = Math.sin(2.3 * this.phase + p.phaseOffset) * 2
         const impulse = wind * material.wind * h * h * p.scale
         p.next.x += (windX * gust * 5 - windZ * flutter) * impulse
         p.next.z += (windZ * gust * 5 + windX * flutter) * impulse
-        p.next.y -= gravity * p.gravityFactor * h * h * p.scale
-        if ((p.material === 'hair' && !p.bangs) || p.material === 'cloth') {
+        if (authored) {
+          const step = h * h * p.scale * gravity / 1.8
+          p.next.x += authored.gx * step
+          p.next.y += authored.gy * step
+          p.next.z += authored.gz * step
+          // Stiffness bounds departure from the animated target without
+          // changing segment length; contacts and projection run afterwards.
+          const limit = 2 * this.axis.length() * (1 - tuned(authored.stiffness, k))
+          this.difference.subVectors(p.next, this.goal).clampLength(0, limit)
+          p.next.copy(this.goal).add(this.difference)
+        } else p.next.y -= gravity * p.gravityFactor * h * h * p.scale
+        if (!authored && ((p.material === 'hair' && !p.bangs) || p.material === 'cloth')) {
           // The authored hanging shape already balances gravity at bind.
           // Transport that rest force with the hub as the character leans.
           this.direction.copy(p.bindUpLocal).transformDirection(p.hub.matrixWorld)

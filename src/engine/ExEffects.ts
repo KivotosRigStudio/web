@@ -1,5 +1,6 @@
 import { fetchExAsset, loadExImage } from '../services/exAssetLoading'
 import { jpAssets } from '../services/jpAssets'
+import { exDataRoot, exVehicle } from './ExPerformance'
 import { applyUnitySampler, type UnityTextureSampler } from './ExUnityTexture'
 import { exEffectUniforms } from './ExEffectUniforms'
 import textureTransforms from '../data/jpExEffectTextureTransforms.json' with { type: 'json' }
@@ -161,7 +162,7 @@ function isNativePack(id: string) {
 }
 
 export function hasExLayers(id: string) {
-  return isNativePack(id) || available.has(id)
+  return isNativePack(id) || available.has(id) || id === exVehicle.id
 }
 
 interface LoadedPack {
@@ -186,6 +187,7 @@ async function fetchEffectJson<T>(url: string): Promise<T> {
 
 async function loadEffectPack(id: string, base: string) {
   const files = [
+    ...(id === exVehicle.id ? ['scene.json'] : []),
     ...(isNativePack(id) ? [id + '-native.json'] : []),
     ...(embeddedSkins.has(id) ? [id + '-embedded-native.json'] : []),
     ...(sceneAvailable.has(id) ? [id + '-scene.json'] : []),
@@ -250,7 +252,7 @@ export async function loadExLayers(id: string) {
   if (pending) return pending
   const job = (async () => {
     if (!hasExLayers(id)) throw new Error('unknownEX')
-    const base = jpAssets.camera
+    const base = id === exVehicle.id ? exDataRoot + 'vehicle/' : jpAssets.camera
     const entrance = exEntranceForShot(id)
     const orderFile = (drawOrderFiles as Record<string,string>)[id]
     const blockFile = (blockFiles as Record<string,string>)[id]
@@ -362,6 +364,9 @@ export class ExEffects {
   readonly group = new Group()
   showOriginalActor = true
   showOriginalHalo = true
+  showBackground = true
+  showParticles = true
+  readonly hiddenSeats = new Set<number>()
   private shot?: string
   private mainMask?: number
   private readonly depthReaders: Mesh<BufferGeometry, RawShaderMaterial>[] = []
@@ -558,6 +563,12 @@ export class ExEffects {
       // Unity cut-ins can animate the performer's halo in the shot itself. Other
       // performers and scenery have their own nested halo roots in the same pack.
       mesh.userData.exSourceHalo = /^\/HaloRoot(?:\[\d+\])?\//.test(layer.name)
+      // Some cut-ins store the background, props and baked partner in the particle pack.
+      const actor = mesh.userData.exSourceActor || mesh.userData.exSourceHalo || layer.name.includes('/HaloRoot[')
+      mesh.userData.exBackground = !actor && (source.shading?.startsWith('scene-') ||
+        /(?:^|[/_])(?:bg|background)(?=[/_\d\[\] -]|$)/i.test(layer.name))
+      mesh.userData.exParticle = !actor && !mesh.userData.exBackground && !source.renderTargets &&
+        !layer.name.endsWith('/@Mesh') && source.shading !== 'character'
       if (cinematicBody.has(layer.name)) {
         mesh.userData.exRenderState = source
         this.castSurfaces.set(layer.material, mesh)
@@ -784,9 +795,9 @@ export class ExEffects {
         mariHeadBasis(...this.mariHeadPoints, this.mariHaloProjection)
           .multiply(mariHaloToHead).premultiply(this.worldProjection)
       }
-      for (const mesh of this.nativeMeshes) {
+      for (const [ordinal, mesh] of this.nativeMeshes.entries()) {
         mesh.visible =
-          !!donor && (this.showOriginalActor || !mesh.userData.exSourceActor) &&
+          !!donor && this.layerVisible(mesh) && !this.hiddenSeats.has(ordinal) && (this.showOriginalActor || !mesh.userData.exSourceActor) &&
           (this.showOriginalHalo || !mesh.userData.exSourceHalo) &&
           (mesh !== this.mariHalo || !!mariFace) &&
           mesh.geometry.drawRange.count > 0 &&
@@ -838,7 +849,7 @@ export class ExEffects {
       const track = source.scene
       const frame = Math.max(0, time * track.fps)
       const layerMask = mask ?? this.optics?.data.mainMask
-      mesh.visible = !!donor && (layerMask === undefined || !!(layerMask & (1 << source.layer))) &&
+      mesh.visible = !!donor && this.layerVisible(mesh) && (layerMask === undefined || !!(layerMask & (1 << source.layer))) &&
         track.active.some(([start, end]) => frame >= start - 1e-5 && frame < end - 1e-5)
       if (!mesh.visible) continue
       const u = mesh.material.uniforms
@@ -861,7 +872,7 @@ export class ExEffects {
     for (const { source, mesh, colors, frames } of this.draws) {
       const age = (time - source.start) / source.life
       mesh.visible =
-        age >= 0 &&
+        this.layerVisible(mesh) && age >= 0 &&
         age < 1 &&
         time >= (source.clipStart ?? 0) &&
         time < (source.clipEnd ?? Infinity) &&
@@ -899,6 +910,9 @@ export class ExEffects {
       u.hlslcc_mtx4x4unity_MatrixVP.value.set(projection.elements)
       u._Time.value.set(time / 20, time, 2 * time, 3 * time)
     }
+  }
+  private layerVisible(mesh: Mesh) {
+    return (this.showBackground || !mesh.userData.exBackground) && (this.showParticles || !mesh.userData.exParticle)
   }
   showPhotograph(target: WebGLRenderTarget) {
     if (!this.photoMaterial) return

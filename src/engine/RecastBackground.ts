@@ -1,13 +1,15 @@
 import {
+  ClampToEdgeWrapping, NearestFilter, LinearFilter,
   BackSide, Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide,
   Group, Matrix4, Mesh, MeshBasicMaterial, RepeatWrapping, ShaderMaterial, Skeleton, SkinnedMesh, SphereGeometry,
   SRGBColorSpace, Texture, ShadowMaterial, Vector3,
 } from 'three'
 import { StoryEffects } from './StoryEffects'
-import type { BackgroundData } from '../services/recastBackground'
+import { samplePost, type PostClip } from './ExLighting'
+import type { BackgroundData, ParticleSampler } from '../services/recastBackground'
 
 function sky(data: BackgroundData['data'], plate?: Texture) {
-  const colors = data.sky
+  const colors = data.sky!
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, depthTest: false, toneMapped: false,
     defines: data.panorama ? { NIGHT: 1 } : data.distance ? { CITY: 1 } : data.haze ? { HAZE: 1 } : {},
@@ -80,6 +82,7 @@ export class RecastBackground {
   readonly group = new Group()
   private source?: BackgroundData
   private effects?: StoryEffects
+  private post: PostClip[] = []
   private masks = new Map<string, Texture>()
   postMask(file: unknown) {
     return typeof file === 'string' ? this.masks.get(file) : undefined
@@ -95,14 +98,20 @@ export class RecastBackground {
 
   private load(pack: BackgroundData) {
     const { data, floats, indices, images } = pack
-    const texture = ([file, sx, sy, x, y]: [string, number, number, number, number], channel = 0) => {
-      const key = [file, sx, sy, x, y, channel].join(',')
+    const texture = ([file, sx, sy, x, y]: [string, number, number, number, number], channel = 0, linear = false, sampler?: ParticleSampler) => {
+      const key = [file, sx, sy, x, y, channel, linear, sampler && JSON.stringify(sampler)].join(',')
       const cached = this.textures.get(key)
       if (cached) return cached
       const value = new Texture(images.get(file))
-      value.colorSpace = SRGBColorSpace
+      if (!linear) value.colorSpace = SRGBColorSpace
       value.channel = channel
       value.wrapS = value.wrapT = RepeatWrapping
+      if (sampler) {
+        if (sampler.clampU) value.wrapS = ClampToEdgeWrapping
+        if (sampler.clampV) value.wrapT = ClampToEdgeWrapping
+        value.generateMipmaps = false
+        value.minFilter = value.magFilter = sampler.point ? NearestFilter : LinearFilter
+      }
       value.offset.set(x, y)
       value.repeat.set(sx, sy)
       value.needsUpdate = true
@@ -111,23 +120,48 @@ export class RecastBackground {
     }
     for (const clip of data.post ?? []) {
       const file = clip.params.maskTexture
-      if (typeof file === 'string') this.masks.set(file, texture([file, 1, 1, 0, 0]))
+      if (typeof file === 'string') this.masks.set(file, texture([file, 1, 1, 0, 0], 0, true))
+      const params = Object.fromEntries(Object.entries(clip.params).map(([k,v]) => [k, { v, keys: [] }]))
+      for (const [start, end] of clip.active) {
+        this.post.push({ kind: clip.kind, params, start, duration: end - start, in: 0, rate: 1,
+          weight: clip.weight, weightKeys: clip.weightKeys })
+      }
     }
     const file = data.panorama ?? data.distance ?? data.haze
-    const dome = sky(data, file ? texture([file, 1, 1, 0, 0]) : undefined)
-    this.skyMaterial = dome.material
-    this.geometries.add(dome.geometry)
-    this.materials.add(dome.material)
-    this.group.add(dome)
+    if (data.sky) {
+      const dome = sky(data, file ? texture([file, 1, 1, 0, 0], 0, !!data.haze) : undefined)
+      this.skyMaterial = dome.material
+      this.geometries.add(dome.geometry)
+      this.materials.add(dome.material)
+      this.group.add(dome)
+    }
     const styles = data.materials.map(mat => {
       const material = new MeshBasicMaterial({
         map: mat.map ? texture(mat.map) : null,
         lightMap: mat.light ? texture(mat.light, 1) : null,
-        lightMapIntensity: Math.PI * 4.6,
+        lightMapIntensity: Math.PI * 4.59,
         color: new Color(...mat.color),
         alphaTest: mat.alphaTest, transparent: mat.blend, opacity: mat.opacity,
         depthWrite: !mat.blend, side: mat.double ? DoubleSide : FrontSide, toneMapped: false,
       })
+      if (mat.toon) {
+        const shadow = mat.toon
+        material.onBeforeCompile = shader => {
+          shader.uniforms.shadowTint = { value: shadow }
+          shader.uniforms.stageSun = { value: data.sunDirection }
+          shader.vertexShader = 'varying vec3 stageNormal;\n' + shader.vertexShader.replace(
+            '#include <skinning_vertex>', `#include <skinning_vertex>
+            vec3 normalLocal = normal;
+            #ifdef USE_SKINNING
+              normalLocal = mat3(bindMatrixInverse * (boneMatX * skinWeight.x + boneMatY * skinWeight.y +
+                boneMatZ * skinWeight.z + boneMatW * skinWeight.w) * bindMatrix) * normal;
+            #endif
+            stageNormal = mat3(modelMatrix) * normalLocal;`)
+          shader.fragmentShader = 'uniform vec4 shadowTint; uniform vec3 stageSun; varying vec3 stageNormal;\n' +
+            shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+            if (dot(normalize(stageNormal), stageSun) * .5 + .5 < shadowTint.w) diffuseColor.rgb *= shadowTint.rgb;`)
+        }
+      }
       if (mat.display) {
         const clock = this.clock
         material.onBeforeCompile = shader => {
@@ -147,6 +181,7 @@ export class RecastBackground {
     const geometry = data.geometry.map(geo => {
       const mesh = new BufferGeometry()
       mesh.setAttribute('position', new BufferAttribute(floats(geo.position), 3))
+      if (geo.color) mesh.setAttribute('particleColor', new BufferAttribute(floats(geo.color), 4))
       mesh.setAttribute('uv', new BufferAttribute(floats(geo.uv), 2))
       mesh.setAttribute('uv1', geo.uv1 ? new BufferAttribute(floats(geo.uv1), 2) : mesh.getAttribute('uv'))
       if (geo.skinIndex && geo.skinWeight) {
@@ -162,7 +197,7 @@ export class RecastBackground {
       this.geometries.add(mesh)
       return mesh
     })
-    this.effects = new StoryEffects(pack, file => texture([file, 1, 1, 0, 0]), geometry)
+    this.effects = new StoryEffects(pack, (file, linear, sampler) => texture([file, 1, 1, 0, 0], 0, linear, sampler), geometry)
     // Composite moving shadows over baked surfaces without relighting their lightmaps.
     const shade = new ShadowMaterial({
       color: 0x17152a, opacity: .28, depthWrite: false, polygonOffset: true,
@@ -173,6 +208,8 @@ export class RecastBackground {
     this.materials.add(skip)
     for (const item of data.items) {
       const materials = item.materials.map(i => styles[i])
+      if (item.materials.some(id => data.materials[id].toon) && !geometry[item.mesh].hasAttribute('normal'))
+        geometry[item.mesh].computeVertexNormals()
       const count = data.geometry[item.mesh].bones
       const matrices = floats(item.matrices)
       let object: Mesh
@@ -206,7 +243,17 @@ export class RecastBackground {
     this.source = pack
   }
 
+  get particlePass() {
+    return this.group.visible && this.source?.data.particles?.some(p => p.shader) ? this.effects : undefined
+  }
+
+  /** Index of the baked stage frame last sampled by sync() (diagnostics). */
+  get currentFrame() { return this.frame }
+
   get grab() { return this.group.visible ? this.effects?.grab : undefined }
+  showEffects(visible:boolean) {
+    if(this.effects)this.effects.group.visible=visible
+  }
 
   bindRole(role: string, root?: import('three').Object3D) {
     this.effects?.bindRole(role, root)
@@ -214,14 +261,9 @@ export class RecastBackground {
 
   cameraPost(enabled: boolean) {
     this.effects?.cameraVisible(enabled)
-    if (!enabled || !this.group.visible) return
-    let frame: import('./ExLighting').PostFrame | undefined
-    for (const clip of this.source?.data.post ?? []) {
-      if (!clip.active.some(([a,b]) => a <= this.frame && this.frame < b)) continue
-      frame ??= {}
-      frame[clip.kind] = { ...frame[clip.kind], ...clip.params }
-    }
-    return frame
+    if (!enabled || !this.group.visible || !this.post.length) return
+    const frame = samplePost(this.post, this.frame)
+    return Object.keys(frame).length ? frame : undefined
   }
 
   focusShadow(position: Vector3) {
@@ -271,6 +313,7 @@ export class RecastBackground {
     this.effects = undefined
     this.group.clear()
     this.masks.clear()
+    this.post.length = 0
     this.textures.clear()
     this.materials.clear()
     this.geometries.clear()

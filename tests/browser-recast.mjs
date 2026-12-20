@@ -37,7 +37,8 @@ export async function checkStoryLibrary({ actorsById = {}, onFrame } = {}) {
   for (const [i, items] of groups.entries()) {
     const expected = new Map(items.map(item => [item.id, item]))
     check(expected.size > 0 && expected.size === items.length, 'Empty category or repeated manifest id ' + i)
-    all('.rc-kinds button')[i].click()
+    const category = ['performances', 'takes', 'aliases'][i]
+    one(`.rc-kinds button[data-category="${category}"]`).click()
     await until(() => expected.has(one('.rc-entry')?.dataset.entry), 'Story category ' + i)
     while (one('.rc-more')) {
       const count = all('.rc-entry').length

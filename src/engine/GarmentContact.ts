@@ -116,6 +116,8 @@ export class GarmentContact {
   private readonly mat = new Matrix3()
   private readonly thickness: number
   private readonly garmentFaces: ClothFace[]
+  private readonly garmentBindNormals: Vector3[]
+  private readonly visitedFace: Uint32Array
   private readonly garmentNodes: number[]
   private readonly floorNodes: number[] = []
   private readonly floorOnly: number[] = []
@@ -164,6 +166,11 @@ export class GarmentContact {
     // Keep bind axes stage-aligned even for rigs with a rotated pelvis bone.
     if (rest) this.frame.compose(rest.restWorldPos, rest.restWorldQuat, rest.restWorldScale)
     this.rests = nodes.map((n) => n.bind.clone().sub(rest?.restWorldPos ?? new Vector3()))
+    this.garmentBindNormals = this.garmentFaces.map(([a, b, c]) =>
+      new Vector3().subVectors(this.rests[b], this.rests[a])
+        .cross(chord.subVectors(this.rests[c], this.rests[a])).normalize()
+    )
+    this.visitedFace = new Uint32Array(nodes.length)
     this.layerField = new GarmentDisplacementField(cloth, this.height)
     this.legs = skinnedRegion(model, /^bip001_[lr]_(thigh|calf|foot)(?:_twist)?$/)
     for (const leg of this.legs) for (const p of leg.bind) if (rest) p.sub(rest.restWorldPos)
@@ -432,6 +439,9 @@ export class GarmentContact {
     const buckets = new Map<number, number[]>(),
       key = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791)
     this.scores.fill(0)
+    this.visitedFace.fill(0)
+    const visitStamp = this.visitedFace
+    const w = [0, 0, 0], all = [0, 0, 0, 0], coeff = [1, 0, 0, 0], free = [0, 0, 0, 0]
     this.worldNormal.copy(toWorld).invert().transpose()
     // Bin probe particles; scanning bounded face AABBs avoids duplicating large
     // faces across the entire grid. Hash aliases only add narrow-phase work.
@@ -439,82 +449,104 @@ export class GarmentContact {
       const i = this.garmentNodes[j],
         p = pts[i],
         s = start[i]
-      for (let x = Math.floor(Math.min(p.x, s.x) / cell); x <= Math.floor(Math.max(p.x, s.x) / cell); x++)
-        for (let y = Math.floor(Math.min(p.y, s.y) / cell); y <= Math.floor(Math.max(p.y, s.y) / cell); y++)
-          for (
-            let z = Math.floor(Math.min(p.z, s.z) / cell);
-            z <= Math.floor(Math.max(p.z, s.z) / cell);
-            z++
-          ) {
+      const x0 = Math.floor(Math.min(p.x, s.x) / cell), x1 = Math.floor(Math.max(p.x, s.x) / cell),
+        y0 = Math.floor(Math.min(p.y, s.y) / cell), y1 = Math.floor(Math.max(p.y, s.y) / cell),
+        z0 = Math.floor(Math.min(p.z, s.z) / cell), z1 = Math.floor(Math.max(p.z, s.z) / cell)
+      for (let x = x0; x <= x1; x++)
+        for (let y = y0; y <= y1; y++)
+          for (let z = z0; z <= z1; z++) {
             const k = key(x, y, z),
               group = buckets.get(k)
             if (group) group.push(i)
             else buckets.set(k, [i])
           }
     }
-    for (const ids of faces) {
+    for (let faceIndex = 0; faceIndex < faces.length; faceIndex++) {
+      const ids = faces[faceIndex], stamp = faceIndex + 1, bindNormal = this.garmentBindNormals[faceIndex]
       const [a, b, c] = ids,
-        p = pts[a],
-        q = pts[b],
-        r = pts[c]
+        p = pts[a], q = pts[b], r = pts[c],
+        pa = start[a], qa = start[b], ra = start[c]
       triangle.set(p, q, r)
-      triangle.getNormal(normal)
-      startTriangle.set(start[a], start[b], start[c]).getNormal(startNormal)
+      normal.subVectors(r, q).cross(dp.subVectors(p, q))
+      const lengthSq = normal.lengthSq()
+      if (!(lengthSq > 0)) continue
+      normal.multiplyScalar(1 / Math.sqrt(lengthSq))
       if (normal.lengthSq() < 0.5) continue
-      const minX = Math.floor((Math.min(p.x, q.x, r.x, start[a].x, start[b].x, start[c].x) - reach) / cell),
-        maxX = Math.floor((Math.max(p.x, q.x, r.x, start[a].x, start[b].x, start[c].x) + reach) / cell)
-      const minY = Math.floor((Math.min(p.y, q.y, r.y, start[a].y, start[b].y, start[c].y) - reach) / cell),
-        maxY = Math.floor((Math.max(p.y, q.y, r.y, start[a].y, start[b].y, start[c].y) + reach) / cell)
-      const minZ = Math.floor((Math.min(p.z, q.z, r.z, start[a].z, start[b].z, start[c].z) - reach) / cell),
-        maxZ = Math.floor((Math.max(p.z, q.z, r.z, start[a].z, start[b].z, start[c].z) + reach) / cell)
+      startTriangle.set(pa, qa, ra).getNormal(startNormal)
+      const x0 = Math.min(p.x, q.x, r.x), x1 = Math.max(p.x, q.x, r.x),
+        y0 = Math.min(p.y, q.y, r.y), y1 = Math.max(p.y, q.y, r.y),
+        z0 = Math.min(p.z, q.z, r.z), z1 = Math.max(p.z, q.z, r.z)
+      const minX = Math.floor((Math.min(x0, pa.x, qa.x, ra.x) - reach) / cell),
+        maxX = Math.floor((Math.max(x1, pa.x, qa.x, ra.x) + reach) / cell)
+      const minY = Math.floor((Math.min(y0, pa.y, qa.y, ra.y) - reach) / cell),
+        maxY = Math.floor((Math.max(y1, pa.y, qa.y, ra.y) + reach) / cell)
+      const minZ = Math.floor((Math.min(z0, pa.z, qa.z, ra.z) - reach) / cell),
+        maxZ = Math.floor((Math.max(z1, pa.z, qa.z, ra.z) + reach) / cell)
+      const longest = Math.max(p.distanceToSquared(q), q.distanceToSquared(r), r.distanceToSquared(p))
+      const stable = lengthSq > longest * longest * 1e-6
+      const pad = Math.max(this.height * 1e-7, 1e-8 * Math.max(
+        Math.abs(x0), Math.abs(x1), Math.abs(y0), Math.abs(y1), Math.abs(z0), Math.abs(z1),
+      ))
+      all[1] = a
+      all[2] = b
+      all[3] = c
       // Pathological poses can stretch an edge across the scene. In that case
       // testing the existing probe list costs less than visiting empty cells.
       const visit = (i: number) => {
+        // A swept probe may be in several overlapping grid cells or hash again.
+        // Its result for this face is identical; a duplicate can never beat
+        // the already-considered score. Keep the order of first visits.
+        if (visitStamp[i] === stamp) return
+        visitStamp[i] = stamp
         const adj = this.neighbors[i]
         if (adj.has(a) || adj.has(b) || adj.has(c)) return
         const h = dp.subVectors(pts[i], p).dot(normal)
-        const h0 = dp.subVectors(start[i], start[a]).dot(startNormal)
+        const h0 = dp.subVectors(start[i], pa).dot(startNormal)
         const crossed = h * h0 < 0 && Math.abs(h - h0) > 1e-5
         if (!crossed && Math.abs(h) > reach) return
         let hit = triangle
         if (crossed) {
           const t = h0 / (h0 - h)
-          sweepTriangle.a.lerpVectors(start[a], p, t)
-          sweepTriangle.b.lerpVectors(start[b], q, t)
-          sweepTriangle.c.lerpVectors(start[c], r, t)
+          sweepTriangle.a.lerpVectors(pa, p, t)
+          sweepTriangle.b.lerpVectors(qa, q, t)
+          sweepTriangle.c.lerpVectors(ra, r, t)
           onFace.lerpVectors(start[i], pts[i], t)
           hit = sweepTriangle
-        } else onFace.copy(pts[i]).addScaledVector(normal, -h)
+        } else {
+          onFace.copy(pts[i]).addScaledVector(normal, -h)
+          // Only the current-plane projection is bounded by the current face.
+          // A swept crossing can be valid far outside those end-face bounds.
+          if (stable && (onFace.x < x0 - pad || onFace.x > x1 + pad ||
+              onFace.y < y0 - pad || onFace.y > y1 + pad || onFace.z < z0 - pad || onFace.z > z1 + pad)) return
+        }
         if (!hit.getBarycoord(onFace, bary) || Math.min(bary.x, bary.y, bary.z) < 0) return
-        const w = bary.toArray()
+        bary.toArray(w)
         const bindDelta = dp.subVectors(this.rests[i], blend(this.rests, ids, w, interp))
         const bindLength = bindDelta.length()
         if (bindLength < 1e-5) return
-        const bindNormal = scratch
-          .subVectors(this.rests[b], this.rests[a])
-          .cross(chord.subVectors(this.rests[c], this.rests[a]))
-          .normalize()
         const restHeight = bindDelta.dot(bindNormal)
         const target = Math.min(gap, Math.abs(restHeight))
         if (target < 1e-5) return
         const sign = Math.sign(restHeight),
           depth = target - h * sign
         if (depth <= 1e-5) return
-        const all = [i, a, b, c],
-          coeff = [1, -w[0], -w[1], -w[2]]
+        all[0] = i
+        coeff[1] = -w[0]
+        coeff[2] = -w[1]
+        coeff[3] = -w[2]
         // Transform a plane with the inverse transpose, including mirrored slots.
         const plane = onFace.copy(normal).multiplyScalar(sign).applyMatrix3(this.worldNormal)
         const factor = plane.length()
         if (factor < 1e-8) return
         plane.divideScalar(factor)
-        const free = all.map((node, k) => {
-          const shift = this.shifts[node],
+        for (let k = 0; k < 4; k++) {
+          const shift = this.shifts[all[k]],
             sq = shift.lengthSq()
           const projection = shift.dot(plane)
           // Contact with the body removes inward travel, but leaves tangential
           // sliding and outward separation available to the layer constraint.
-          return sq && coeff[k] * projection < 0 ? Math.max(0, 1 - (projection * projection) / sq) : 1
-        })
+          free[k] = sq && coeff[k] * projection < 0 ? Math.max(0, 1 - (projection * projection) / sq) : 1
+        }
         let denom = 0
         for (let k = 0; k < 4; k++) denom += nodes[all[k]].mobility * free[k] * coeff[k] ** 2
         if (denom < 1e-6) return

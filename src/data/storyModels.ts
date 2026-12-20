@@ -42,7 +42,7 @@ export const storyModels = [
   character("GasmaskAriusGL", "enemyinfo_gasmask_arius_gl", "arius",
     localized("阿里乌斯学员（榴弹发射器）", "アリウス生徒（GL）", "아리우스 학생 (GL)", "Arius Student (GL)"), "96b8807bd11c", "阿里乌斯 防毒面具"),
   character("GasmaskAriusHMG", "enemyinfo_terror_gasmask_arius_hmg", "arius",
-    localized("暴走阿里乌斯学员（重机枪）", "暴走したアリウス生徒（MG）", "테러화 아리우스 학생 (MG)", "Menacing Arius Student (MG)"), "d9f412f1a972", "阿里乌斯 防毒面具"),
+    localized("防毒面具 · 阿里乌斯学员（重机枪）", "ガスマスク・アリウス生徒（MG）", "방독면 아리우스 학생 (MG)", "Gas Mask Arius Student (MG)"), "d9f412f1a972", "阿里乌斯 防毒面具 暴走阿里乌斯学员（重机枪） Menacing Arius Student (MG)"),
   character("GasmaskAriusSMG", "enemyinfo_gasmask_arius_smg", "arius",
     localized("阿里乌斯学员（冲锋枪）", "アリウス生徒（SMG）", "아리우스 학생 (SMG)", "Arius Student (SMG)"), "47aaaaf11cb2", "阿里乌斯 防毒面具"),
   character("LadiesBikerAR", "enemyinfo_ladies_biker_ar", "other",

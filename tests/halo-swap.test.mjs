@@ -193,7 +193,10 @@ test('unbound prefab HaloRoot follows the visible head just like a parented ring
     }
   })
   const slot = { ...slotWith({}), clip: clip.name }
-  for (const time of [0, .5, 1, .5, .5, 0]) near(play[1](time), play[0](time))
+  for (const recast of [undefined, { scene: 'model/sample/4', role: 'main', nativeClip: { index: 4, name: clip.name, duration: 1 } }]) {
+    slot.recast = recast
+    for (const time of [0, .5, 1, .5, .5, 0]) near(play[1](time), play[0](time))
+  }
 })
 
 test('detached A/B/C rings use the source bind offset and the actor pose once, preserving edits and spin', (t) => {
@@ -222,6 +225,8 @@ test('detached prefab fallback does not override authored tracks, explicit follo
   for (const [options, extra, clip] of [
     [{ animations: [keyed] }, {}, keyed], [{}, { externalClips: [keyed] }, keyed],
     [{ follower: 'Bip001 Head' }, {}], [{}, { jpEx: '10000' }],
+    [{}, { recast: { nativeClip: { index: 1 }, worldSpace: true } }],
+    [{}, { recast: { nativeClip: { index: 1 }, parts: [] } }],
   ]) {
     const { model, head, halo } = rig(t, { detached: true, ...options })
     head.position.y = .15

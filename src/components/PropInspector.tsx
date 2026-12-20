@@ -1,10 +1,13 @@
+import { embeddedPartVisible } from '../engine/EmbeddedPropDefaults'
 import type { ReactNode } from 'react'
+import { choosePartDonor, type BorrowedPart } from '../services/donorParts'
 import { meshLabel } from '../i18n/meshLabels'
 import { Box, Crosshair, Layers3, RotateCcw, Trash2 } from 'lucide-react'
 import { identityTransform, type HaloSettings, type MountedProp, type WeaponSettings } from '../engine/PropTypes'
 import { useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
 import { AxisSliders, BoneSelect, ModelSelect } from './InteractionControls'
 import { Toggle, IconButton, SelectBox, useModelLabel } from './shared'
+import { ActorButton } from './recast/ActorPicker'
 
 function MountedList() {
   const t = useText(),
@@ -102,26 +105,49 @@ function MountedList() {
   )
 }
 function SourceControls({
-  title, offsetLabel, value, defaultDonor, change, error, children,
+  title, offsetLabel, value, defaultDonor, part, change, error, children,
 }: {
   title: string
   offsetLabel: string
   value: HaloSettings
   defaultDonor: string
+  part: BorrowedPart
   change: (change: Partial<HaloSettings>) => void
   error?: string
   children?: ReactNode
 }) {
   const t = useText()
   const registerFile = useStudioStore((s) => s.registerFile)
+  const models = useStudioStore(s => s.models)
+  const local = useStudioStore(s => s.localFiles)
+  const slot=useActiveSlot(), receiver=slot.actor
+  const integrated=import.meta.env.LOCAL_PLAYER
+  const selected=value.source==='donorC'?value.donor:value.source
+  const label=useModelLabel()
+  const sources={
+    actorA:t('followBody'), motionB:t('followMotion'), hidden:t('hide'),
+  }
+  function apply(id:string) {
+    if(id==='actorA'||id==='motionB'||id==='hidden') change({source:id})
+    else {
+      change({source:'donorC',donor:id})
+      useStudioStore.getState().remember(id,part)
+    }
+  }
   return (
     <section className="control-section">
       <h3 className="work-heading">{title}</h3>
-      <div className="weapon-options">
+      {integrated ? <div className="model-chooser gear-picker">
+        <ActorButton target={'part-'+part} title={title} selected={selected} part={part}
+          choices={sources} locked={slot.randomLocks?.[part]} choose={apply}>
+          <span>{value.source==='donorC' ? t('donor')+' · '+label(value.donor) : sources[value.source]}</span>
+          <b>{t('changeSlot')}</b>
+        </ActorButton>
+      </div> : <div className="weapon-options">
         {(
           [
-            ['actorA', 'actor'],
-            ['motionB', 'motion'],
+            ['actorA', 'followBody'],
+            ['motionB', 'followMotion'],
             ['donorC', 'donor'],
             ['hidden', 'hide'],
           ] as const
@@ -130,16 +156,20 @@ function SourceControls({
             key={source}
             data-source={source}
             aria-pressed={value.source === source}
-            onClick={() => change({ source, donor: value.donor || defaultDonor })}
+            onClick={() => source === 'donorC'
+              ? change({ source, donor: choosePartDonor(part, [value.donor, defaultDonor, receiver], models, local) })
+              : change({ source })}
           >
             {t(key)}
           </button>
         ))}
-      </div>
-      {value.source === 'donorC' && (
+      </div>}
+      {(integrated || value.source === 'donorC') && (
         <>
-          <label className="field-label">{t('donorModel')}</label>
-          <ModelSelect label={t('donorModel')} value={value.donor} onChange={(donor) => change({ donor })} />
+          {!integrated && <>
+            <label className="field-label">{t('donorModel')}</label>
+            <ModelSelect label={t('donorModel')} part={part} value={value.donor} onChange={(donor) => change({ donor })} />
+          </>}
           <label className="local-donor">
             {t('openGlb')}
             <input
@@ -147,7 +177,7 @@ function SourceControls({
               accept=".glb"
               onChange={(e) => {
                 const file = e.target.files?.[0]
-                if (file) change({ donor: registerFile(file) })
+                if (file) apply(registerFile(file))
                 e.target.value = ''
               }}
             />
@@ -206,7 +236,7 @@ export function WeaponControls() {
     w = slot.weapon
   function weapon(change: Partial<WeaponSettings>) {
     s.updateSlot(slot.id, {
-      weapon: { ...w, ...change },
+      weapon: { ...w, ...(import.meta.env.LOCAL_PLAYER && change.source==='donorC' && !w.donor && {attach:'rightHand'}), ...change },
       ...(change.source === 'actorA' ? { rig: { ...slot.rig, showActorWeapon: true } } : {}),
     })
   }
@@ -218,22 +248,17 @@ export function WeaponControls() {
             <Layers3 size={15} />
             {t('embeddedProps')}
           </h3>
-          {runtime?.propGroups.map((name, i) => (
-            <Toggle
-              key={name}
-              title={name}
-              label={meshLabel(name, i, t)}
-              checked={slot.embedded[name] !== false}
-              onChange={() =>
-                s.updateSlot(slot.id, {
-                  embedded: { ...slot.embedded, [name]: slot.embedded[name] === false },
-                })
-              }
-            />
-          ))}
+          {runtime?.propGroups.map((name, i) => {
+            const checked = embeddedPartVisible(slot, name, !!runtime.crossProps, !!runtime.propHeadwear?.has(name))
+            return (
+              <Toggle key={name} title={name} label={meshLabel(name, i, t)} checked={checked}
+                onChange={() => s.updateSlot(slot.id, { embedded: { ...slot.embedded, [name]: !checked } })} />
+            )
+          })}
         </section>
       )}
       <SourceControls
+        part="weapon"
         title={t('weaponSource')}
         offsetLabel={t('gripOffset')}
         value={w}
@@ -263,6 +288,7 @@ export function HaloControls() {
   const updateSlot = useStudioStore((s) => s.updateSlot)
   return (
     <SourceControls
+      part="halo"
       title={t('haloSource')}
       offsetLabel={t('haloOffset')}
       value={slot.halo}
@@ -286,6 +312,12 @@ export function SceneOutliner() {
         <Layers3 size={15} />
         {t('outliner')}
       </h3>
+      {s.joint.original && <button className="rig-reset" onClick={() => {
+        for (const member of s.joint.original ?? []) {
+          if (slots.some(v=>v.id===member.id && v.recast?.scene===member.recast?.scene))
+            s.transformSlot(member.id,{position:member.position,rotation:member.rotation,scale:member.scale})
+        }
+      }}><RotateCcw size={12}/>{t('restorePositions')}</button>}
       {slots.map((slot) => (
         <article className="asset-row" key={slot.id} data-active={active === slot.id && !selected}>
           <button className="asset-title" onClick={() => s.focusSlot(slot.id)}>

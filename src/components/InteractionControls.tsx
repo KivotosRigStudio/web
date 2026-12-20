@@ -5,13 +5,19 @@ import { modelLabel } from '../services/wikiCatalog'
 import type { Vec3 } from '../engine/RigDefinition'
 import { canonicalBoneName } from '../engine/RigDefinition'
 import type { MessageKey } from '../i18n'
+import { ActorButton } from './recast/ActorPicker'
 import { SelectBox } from './shared'
+import { donorPartAvailable, type BorrowedPart } from '../services/donorParts'
 
 export function ModelSelect({
   value,
   onChange,
   label,
+  part,
+  target,
 }: {
+  target?: string
+  part?: BorrowedPart
   value: string
   onChange: (id: string) => void
   label: string
@@ -20,7 +26,13 @@ export function ModelSelect({
     lang = useStudioStore((s) => s.language),
     t = useText()
   const files = useStudioStore((s) => s.localFiles)
-  const model = models.find((m) => m.id === value)
+  if (import.meta.env.LOCAL_PLAYER) return <div className="model-chooser">
+    <ActorButton title={label} target={target??part??'cast'} selected={value} part={part} choose={id=>{
+      onChange(id)
+      useStudioStore.getState().remember(id,target==='face-eye'||target==='face-mouth'?target:part)
+    }}/>
+  </div>
+  const model = models.find(m => m.id === value)
   return (
     <label className="model-select" title={label}>
       <SelectBox
@@ -33,7 +45,12 @@ export function ModelSelect({
         {Object.entries(files)
           .filter(([id]) => id.startsWith('local:') && (!id.startsWith('local:motion:') || id === value))
           .map(([id, file]) => <option key={id} value={id}>{file.name}</option>)}
-        {models.map((m) => <option key={m.id} value={m.id}>{modelLabel(m, lang)}</option>)}
+        {models.map(m => {
+          const missing = part && donorPartAvailable(part, m.id, m.url) === false
+          return <option key={m.id} value={m.id} disabled={!!missing}>
+            {modelLabel(m, lang)}{missing ? ' · ' + t(part === 'weapon' ? 'noSeparateWeapon' : 'noSeparateHalo') : ''}
+          </option>
+        })}
       </SelectBox>
     </label>
   )

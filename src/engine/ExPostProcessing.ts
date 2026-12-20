@@ -34,7 +34,7 @@ import pipeline from '../data/jpExRenderPipeline.json' with { type: 'json' }
 
 const fragment = `
 precision highp float;
-uniform sampler2D image;
+uniform sampler2D image, coverage;
 uniform vec4 crop, lens, axes, vignette, vignetteColor, chroma;
 uniform vec2 pixels;
 uniform vec4 bloomTint, grain;
@@ -94,7 +94,8 @@ void main(){
     linear+=linear*noise*grain.x*(1.-sqrt(max(0.,luma))*grain.y);
   }
   linear=max(linear,vec3(0.));
-  gl_FragColor=vec4(linear,mix(c.a,1.,opaque));
+  // Depth-of-field and motion blur can write 1 to alpha even in clear pixels.
+  gl_FragColor=vec4(linear,opaque>0. ? 1. : texture2D(coverage,uv).a);
 }`
 export class ExPostProcessing {
   private readonly entrance = new ExEntrance()
@@ -116,6 +117,7 @@ export class ExPostProcessing {
   private cameraColor?: WebGLRenderTarget
   private uniforms = {
     image: { value: null as WebGLRenderTarget['texture'] | null },
+    coverage: { value: null as WebGLRenderTarget['texture'] | null },
     crop: { value: new Vector4() },
     lens: { value: new Vector4() },
     axes: { value: new Vector4() },
@@ -277,6 +279,7 @@ export class ExPostProcessing {
         color = this.panini.render(renderer, color, cam, u.crop.value, frame.panini)
       }
       u.image.value = color.texture
+      u.coverage.value = this.target.texture
       const hasMargins = crop.width < view.width - .5 || crop.height < view.height - .5
       const cameraCrop = u.crop.value
       u.sceneBloom.value = this.sceneBloom.render(renderer, color, frame.bloom,

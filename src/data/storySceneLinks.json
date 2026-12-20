@@ -1,0 +1,408 @@
+{
+ "source": "Highlander-Camera/recast/index.json + src/data/storyScripts.json",
+ "links": {
+  "ScCutScene_90002000_02": {
+   "timelineId": 1354428,
+   "duration": 88.535528502108,
+   "groups": [
+    "10052155"
+   ],
+   "scenes": [
+    "scene/sccutscene-90002000-02-b-01",
+    "scene/sccutscene-90002000-02-b-02",
+    "scene/sccutscene-90002000-02-b-03"
+   ],
+   "durations": [
+    33.13333333333335,
+    24.8,
+    30.602195168775186
+   ],
+   "durationSum": 88.53552850210853
+  }
+ },
+ "scenes": [
+  {
+   "id": "scene/sccutscene-13000-01-original",
+   "name": "ScCutScene_13000_01_Original",
+   "duration": 35.0,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-01a",
+   "name": "ScCutScene_13000_01a",
+   "duration": 17.0,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-01b",
+   "name": "ScCutScene_13000_01b",
+   "duration": 17.99999999999999,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-02-original",
+   "name": "ScCutScene_13000_02_Original",
+   "duration": 32.166666666666664,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-02a",
+   "name": "ScCutScene_13000_02a",
+   "duration": 21.133333333333333,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-02b",
+   "name": "ScCutScene_13000_02b",
+   "duration": 11.033333333333346,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-03-orginal",
+   "name": "ScCutScene_13000_03_Orginal",
+   "duration": 42.866666666666674,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-03a",
+   "name": "ScCutScene_13000_03a",
+   "duration": 43.133333365122475,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-13000-03b",
+   "name": "ScCutScene_13000_03b",
+   "duration": 13.733333333333357,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-01-01-original",
+   "name": "ScCutScene_52000_01_01_Original",
+   "duration": 47.266666666666694,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-02",
+   "name": "ScCutScene_52000_02",
+   "duration": 30.999999999999993,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-01",
+   "name": "ScCutScene_52000_03_01",
+   "duration": 10.533333333333342,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-01-5",
+   "name": "ScCutScene_52000_03_01.5",
+   "duration": 10.7,
+   "kind": "story",
+   "actors": [
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-01-5-original",
+   "name": "ScCutScene_52000_03_01.5_Original",
+   "duration": 8.333333333333,
+   "kind": "story",
+   "actors": [
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-01-original",
+   "name": "ScCutScene_52000_03_01_Original",
+   "duration": 10.166666666667,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-02-original",
+   "name": "ScCutScene_52000_03_02_Original",
+   "duration": 16.43333333333333,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-02a",
+   "name": "ScCutScene_52000_03_02a",
+   "duration": 16.43333333333333,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-03-original",
+   "name": "ScCutScene_52000_03_03_Original",
+   "duration": 20.266666666666666,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-03a",
+   "name": "ScCutScene_52000_03_03a",
+   "duration": 20.266666666666666,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-90002000-01",
+   "name": "ScCutScene_90002000_01",
+   "duration": 40.0,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-90002000-02-b-01",
+   "name": "ScCutScene_90002000_02_B_01",
+   "duration": 33.13333333333335,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-90002000-02-b-02",
+   "name": "ScCutScene_90002000_02_B_02",
+   "duration": 24.8,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-90002000-02-b-03",
+   "name": "ScCutScene_90002000_02_B_03",
+   "duration": 30.602195168775186,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/timeline-rakshir-part1-op",
+   "name": "Timeline_Rakshir_Part1_OP",
+   "duration": 17.933333333333326,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-01-01",
+   "name": "ScCutScene_52000_03_B_01_01",
+   "duration": 3.3333334922790527,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-02-09",
+   "name": "ScCutScene_52000_03_B_02_09",
+   "duration": 2.1666669845581055,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-02-10",
+   "name": "ScCutScene_52000_03_B_02_10",
+   "duration": 2.166667938232422,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-03-01",
+   "name": "ScCutScene_52000_03_B_03_01",
+   "duration": 3.5,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-03-09",
+   "name": "ScCutScene_52000_03_B_03_09",
+   "duration": 1.4333343505859375,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-03-10",
+   "name": "ScCutScene_52000_03_B_03_10",
+   "duration": 1.4000015258789062,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-03-11",
+   "name": "ScCutScene_52000_03_B_03_11",
+   "duration": 1.0000019073486328,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-03-12",
+   "name": "ScCutScene_52000_03_B_03_12",
+   "duration": 1.0000019073486328,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/sccutscene-52000-03-b-03-13",
+   "name": "ScCutScene_52000_03_B_03_13",
+   "duration": 2.133333206176758,
+   "kind": "story",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "group/racing",
+   "name": "racing",
+   "duration": 14.666667222976685,
+   "kind": "joint",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "group/swimsuit",
+   "name": "swimsuit",
+   "duration": 23.000002145767212,
+   "kind": "joint",
+   "actors": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "group/magical",
+   "name": "magical",
+   "duration": 11.000000238418579,
+   "kind": "joint",
+   "actors": [
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/twinsturret-highlander-mg-op",
+   "name": "Timeline_TwinsTurret_highlander_MG_OP",
+   "duration": 5.333333333333333,
+   "kind": "story",
+   "actors": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "id": "scene/twinsturret-highlander-mg-phasechange",
+   "name": "Timeline_TwinsTurret_highlander_MG_Phasechange",
+   "duration": 14.666666666666666,
+   "kind": "story",
+   "actors": [
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ ]
+}

@@ -29,11 +29,15 @@ export interface RigSettings {
   eyeSource: FaceTextureSource
   mouthSource: FaceTextureSource | 'auto'
   faceDonor: string
+  mouthDonor?: string // Undefined shares the eye donor, including existing setups.
   mirror: boolean
   secondaryClip: string
   overrides: Record<string, BoneOverride>
   selectedBone: string
   showActorWeapon: boolean
+}
+export function faceSelection({ expressionSync, eyeSource, mouthSource, faceDonor, mouthDonor }: RigSettings) {
+  return { expressionSync, eyeSource, mouthSource, faceDonor, mouthDonor }
 }
 export function defaultRig(): RigSettings {
   return {

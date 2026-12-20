@@ -11,6 +11,7 @@ import {
   type FurniturePack,
 } from '../services/furniturePack'
 import { normalizeSearch } from '../services/wikiCatalog'
+import { donorPartAvailable } from '../services/donorParts'
 import { useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
 import type { MessageKey } from '../i18n'
 import { BoneSelect, DropFiles, ModelSelect } from './InteractionControls'
@@ -170,6 +171,12 @@ function DonorBrowser() {
     [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   const [target, setTarget] = useState<{ id: number | null; bone: string }>({ id: null, bone: 'world' })
   const pending = useRef<AbortController | null>(null)
+  const catalogUrl = useStudioStore(s => s.models.find(m => m.id === id)?.url)
+  const separateWeapon = catalogUrl ? donorPartAvailable('weapon', id, catalogUrl) : undefined
+  // Before inspecting, only quick-mount a donor with known separate equipment.
+  // Unknown/local donors and NPCs without a weapon can still be inspected for other parts.
+  const canMount = status === 'idle' && !!subset &&
+    (choices !== null ? choices.includes(subset) : subset === 'weapon' && separateWeapon === true)
   const donorMeshLabel = (name: string, index: number) =>
     name === 'weapon' ? t('weapon') : meshLabel(name, index, t)
   useEffect(() => () => pending.current?.abort(), [])
@@ -185,6 +192,7 @@ function DonorBrowser() {
       const { ModelLoader } = await import('../engine/ModelLoader')
       const model = await new ModelLoader(1).load(source, undefined, controller.signal)
       try {
+        if (controller.signal.aborted) return
         const meshes = Array.from(new Set(model.propMeshes.map((mesh) => model.meshGroups.get(mesh)!)))
         if (model.weaponMeshes.length) meshes.push('weapon')
         setChoices(meshes)
@@ -200,7 +208,7 @@ function DonorBrowser() {
   return (
     <section>
       <h3 className="work-heading">{t('anyDonor')}</h3>
-      <ModelSelect
+      <ModelSelect target="prop-donor"
         label={t('donorModel')}
         value={id}
         onChange={(next) => {
@@ -214,6 +222,7 @@ function DonorBrowser() {
       <button className="quiet-button" disabled={status === 'loading'} onClick={() => void inspect()}>
         {t(status === 'loading' ? 'loading' : 'inspectMeshes')}
       </button>
+      {choices === null && separateWeapon === false && <small>{t('noSeparateWeapon')}</small>}
       {choices &&
         (choices.length ? (
           <SelectBox
@@ -236,8 +245,8 @@ function DonorBrowser() {
       <BoneSelect slotId={target.id} bone={target.bone} change={(id, bone) => setTarget({ id, bone })} />
       <button
         className="quiet-button"
-        disabled={!subset}
-        onClick={() => borrow(id, subset, '', target.id, target.bone)}
+        disabled={!canMount}
+        onClick={() => { if (canMount) borrow(id, subset, '', target.id, target.bone) }}
       >
         {t('mountOnly')}
       </button>
@@ -262,10 +271,14 @@ export function PropLibrary() {
   )
   return (
     <div className="work-scroll">
+      {import.meta.env.LOCAL_PLAYER && <details className="disclosure">
+        <summary>{t('borrowWeapon')}</summary>
+        <DonorBrowser/>
+      </details>}
       <details className="disclosure">
-        <summary>{t('importBorrow')}</summary>
+        <summary>{t(import.meta.env.LOCAL_PLAYER ? 'importPack' : 'importBorrow')}</summary>
         <PackImport />
-        <DonorBrowser />
+        {!import.meta.env.LOCAL_PLAYER && <DonorBrowser />}
       </details>
       <h3 className="work-heading">
         <PackagePlus size={15} />

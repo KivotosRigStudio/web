@@ -2,7 +2,22 @@ import type { RecastScene } from './recastCatalog'
 
 type Range = [number, number]
 type MapSpec = [string, number, number, number, number]
+export interface ParticleSampler { linear: boolean; clampU: boolean; clampV: boolean; point: boolean }
+export interface ParticleShader {
+  inputs: string[]
+  vertex: string
+  fragment: string
+  src: 1 | 2 | 5
+  dst: 0 | 1 | 10
+  cull: 0 | 1 | 2
+  depthWrite: boolean
+  depthTest: boolean
+  params: Record<string, number | number[]>
+  textures: Record<string, string>
+  sampling: Record<string, ParticleSampler>
+}
 interface Geometry {
+  color?: Range
   position: Range
   uv: Range
   uv1?: Range
@@ -18,6 +33,7 @@ interface Style {
   alphaTest: number
   blend: boolean
   double: boolean
+  toon?: [number, number, number, number]
   display?: boolean
   map?: MapSpec
   light?: MapSpec
@@ -26,14 +42,17 @@ interface Header {
   version: 1
   fps: number
   frames: number
-  sky: [string, string, string]
+  sky: [string, string, string] | null
+  sunDirection?: [number, number, number]
   panorama?: string
   distance?: string
   haze?: string
   iris?: Range[]
-  lights?: { sun: boolean; active: Range[]; samples: Range }[]
-  particles?: { file: string; camera?: boolean; role?: string; bone?: string; mesh?: number; basis?: Range; distort?: boolean; samples: Range }[]
-  post?: { kind: string; active: Range[]; params: import('../engine/ExLighting').PostFrame[string] }[]
+  lights?: { sun: boolean; active: Range[]; samples: Range; cone?: Range; shadow?: Range }[]
+  particles?: { shader?: ParticleShader; custom?: Range; uvFrames?: Range; maskMap?: string; additive?: boolean; maskRed?: boolean
+    file: string; camera?: boolean; role?: string; bone?: string; mesh?: number; basis?: Range; distort?: boolean; samples: Range }[]
+  post?: { kind: string; active: Range[]; weight?: number; weightKeys?: number[][]
+    params: import('../engine/ExLighting').PostFrame[string] }[]
   geometry: Geometry[]
   materials: Style[]
   items: { mesh: number; materials: number[]; active: Range[]; matrices: Range }[]
@@ -52,13 +71,15 @@ function check(value: unknown): asserts value {
 export function parseBackground(buffer: ArrayBuffer, duration: number) {
   check(buffer.byteLength >= 8 && buffer.byteLength % 4 === 0)
   const start = new DataView(buffer).getUint32(0, true) + 4
-  check(start % 4 === 0 && start < buffer.byteLength)
+  check(start % 4 === 0 && start <= buffer.byteLength)
   const data: Header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, start - 4)))
   check(data?.version === 1 && natural(data.fps) && data.fps > 0 && data.fps <= 240 &&
     data.frames === Math.round(duration * data.fps) + 1 &&
-    Array.isArray(data.sky) && data.sky.length === 3 && data.sky.every(c => /^#[a-f0-9]{6}$/i.test(c)) &&
+    (data.sky === null || Array.isArray(data.sky) && data.sky.length === 3 && data.sky.every(c => /^#[a-f0-9]{6}$/i.test(c))) &&
     Array.isArray(data.geometry) && Array.isArray(data.materials) &&
-    Array.isArray(data.items) && data.items.length > 0)
+    Array.isArray(data.items) && (data.items.length > 0 || !!data.lights?.length ||
+      !!data.particles?.length || !!data.post?.length))
+  if (data.sunDirection) check(data.sunDirection.length === 3 && data.sunDirection.every(Number.isFinite))
   const range = (v: Range, stride: number) => {
     check(Array.isArray(v) && v.length === 2 && v.every(natural) && v[1] > 0 && v[1] % stride === 0 &&
       start + (v[0] + v[1]) * 4 <= buffer.byteLength)
@@ -76,12 +97,27 @@ export function parseBackground(buffer: ArrayBuffer, duration: number) {
   }
   for (const light of data.lights ?? []) {
     range(light.samples, 8)
+    if (light.shadow) {
+      range(light.shadow, 3)
+      check(light.sun && [3, data.frames * 3].includes(light.shadow[1]) && floats(light.shadow).every(Number.isFinite))
+    }
+    if (light.cone) {
+      range(light.cone, 5)
+      check(!light.sun && [5, data.frames * 5].includes(light.cone[1]) && floats(light.cone).every(Number.isFinite))
+    }
     check(typeof light.sun === 'boolean' && windows(light.active) &&
       [8, data.frames * 8].includes(light.samples[1]) && floats(light.samples).every(Number.isFinite))
   }
   for (const clip of data.post ?? []) {
     check(['mxBlur','motion','dof','chromatic','color','grain','bloom','vignette'].includes(clip.kind) &&
       windows(clip.active) && !!clip.params && typeof clip.params === 'object')
+    if (clip.weight !== undefined) check(Number.isFinite(clip.weight))
+    if (clip.weightKeys !== undefined) {
+      const keys = clip.weightKeys
+      check(Array.isArray(keys) && keys.length > 0 && keys.every((key, i) => Array.isArray(key) &&
+        key.length === 2 && natural(key[0]) && key[0] < data.frames && Number.isFinite(key[1]) &&
+        (!i || key[0] > keys[i - 1][0])))
+    }
     const mask = clip.params.maskTexture
     if (mask !== undefined) {
       check(typeof mask === 'string' && textureFile.test(mask))
@@ -95,6 +131,28 @@ export function parseBackground(buffer: ArrayBuffer, duration: number) {
       check(!layer.camera && typeof layer.role === 'string' && typeof layer.bone === 'string')
     check(layer.distort === undefined || typeof layer.distort === 'boolean')
     range(layer.samples, 10)
+    if (layer.uvFrames) {
+      range(layer.uvFrames, 4)
+      check(layer.basis && layer.uvFrames[1] === layer.samples[1] / 10 * 4 && floats(layer.uvFrames).every(Number.isFinite))
+      if (layer.maskMap) {
+        check(textureFile.test(layer.maskMap))
+        files.add(layer.maskMap)
+      }
+    }
+    if (layer.shader) {
+      const shader = layer.shader
+      check(layer.uvFrames && layer.basis && typeof shader.vertex === 'string' &&
+        typeof shader.fragment === 'string' && Array.isArray(shader.inputs) &&
+        [1, 2, 5].includes(shader.src) && [0, 1, 10].includes(shader.dst))
+      for (const [name, file] of Object.entries(shader.textures)) {
+        check(shader.sampling?.[name] && textureFile.test(file))
+        files.add(file)
+      }
+      if (layer.custom) {
+        range(layer.custom, 8)
+        check(layer.custom[1] === layer.samples[1] / 10 * 8 && floats(layer.custom).every(Number.isFinite))
+      }
+    }
     if (layer.basis) {
       range(layer.basis, 9)
       check(layer.mesh !== undefined && layer.basis[1] === layer.samples[1] / 10 * 9 &&
@@ -114,6 +172,7 @@ export function parseBackground(buffer: ArrayBuffer, duration: number) {
       Number.isFinite(mat.opacity) && Number.isFinite(mat.alphaTest) &&
       typeof mat.blend === 'boolean' && typeof mat.double === 'boolean' &&
       (mat.display === undefined || (mat.display === true && !!mat.map)))
+    if (mat.toon) check(data.sunDirection && mat.toon.length === 4 && mat.toon.every(Number.isFinite))
     for (const ref of [mat.map, mat.light]) {
       if (ref === undefined) continue
       check(Array.isArray(ref) && ref.length === 5 && typeof ref[0] === 'string' &&
@@ -130,6 +189,10 @@ export function parseBackground(buffer: ArrayBuffer, duration: number) {
     for (const uv of [geo.uv, ...(geo.uv1 ? [geo.uv1] : [])]) {
       range(uv, 2)
       check(uv[1] === count * 2 && floats(uv).every(Number.isFinite))
+    }
+    if (geo.color) {
+      range(geo.color, 4)
+      check(geo.color[1] === count * 4 && floats(geo.color).every(Number.isFinite))
     }
     if (geo.bones !== undefined || geo.skinIndex || geo.skinWeight) {
       const bones = geo.bones

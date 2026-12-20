@@ -12,6 +12,7 @@ export const variantNames: Readonly<Record<string, Localized>> = {
   "New Year": localized("新年", "正月", "새해", "New Year"),
   "Bunny Girl": localized("兔女郎", "バニーガール", "바니걸", "Bunny Girl"),
   "Idol": localized("偶像", "アイドル", "아이돌", "Idol"),
+  "Battle 01": localized("武装 01", "臨戦 01", "무장 01", "Battle 01"),
   "Battle": localized("武装", "臨戦", "무장", "Battle"),
   "Sportswear": localized("体操服", "体操服", "체육복", "Sportswear"),
   "Cheerleader": localized("应援团", "応援団", "응원단", "Cheerleader"),

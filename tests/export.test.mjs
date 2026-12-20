@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { cropRect, outputSize } from '../src/engine/exportSpec.ts'
 import { exportClip } from '../src/engine/GifExporter.ts'
 import { bindExportScene, closeExport, startExport, useExportSession } from '../src/store/exportSession.ts'
 import { useStudioStore } from '../src/store/useStudioStore.ts'
@@ -105,6 +106,16 @@ test('empty timelines, viewports, safe rectangles and drawing buffers reject bef
   await assert.rejects(run(empty), /stageUnavailable/)
   scene.canvas.height = 0
   await assert.rejects(run(captureInput()), /stageUnavailable/)
+})
+
+test('custom portrait and wide dimensions use the same centered crop as the output', () => {
+  const { viewport } = captureInput()
+  for (const [width, height] of [[240, 320], [512, 192], [1920, 1080]]) {
+    const crop = cropRect(viewport, width + ':' + height)
+    assert.deepEqual(outputSize(crop, Math.max(width, height)), { width, height })
+    assert.equal(crop.x + crop.width / 2, viewport.safe.x + viewport.safe.width / 2)
+    assert.equal(crop.y + crop.height / 2, viewport.safe.y + viewport.safe.height / 2)
+  }
 })
 
 test('native output clips both source edges and axes to actual drawing-buffer pixels', async () => {

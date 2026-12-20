@@ -1,6 +1,7 @@
 import manifest from '../data/exCamera.json' with { type: 'json' }
 import { jpStudent } from './jpRoster'
 import type { Slot } from '../store/useStudioStore'
+import { directorDuration, exVehicle } from './ExPerformance'
 
 export interface Shot {
   id: string
@@ -11,6 +12,7 @@ export interface Shot {
   stride?: number
 }
 const catalog: Record<string, Record<string, Shot>> = manifest
+export const vehicleShot: Shot = { id: exVehicle.id, fps: 120, duration: exVehicle.duration, near: exVehicle.near, far: exVehicle.far }
 
 export function firstExShot(motion: string) {
   if (!Object.hasOwn(catalog, motion)) return
@@ -20,8 +22,10 @@ export function firstExShot(motion: string) {
 
 export function exShot(slot: Slot, duration?: number) {
   if (slot.endClip) return
+  if (slot.recast?.scene === 'ex/' + exVehicle.id && slot.recast.role === 'main' && slot.clip === slot.recast.exSeat?.clip &&
+      duration !== undefined && Math.abs(duration - vehicleShot.duration) < 0.002) return vehicleShot
   const jp = jpStudent(slot.jpEx)?.cutins.find((c) => c.name === slot.clip)
-  if (jp && duration !== undefined && Math.abs(jp.duration - duration) < 0.002) return jp.shot
+  if (jp && duration !== undefined && matchesPhase(jp, { name: slot.clip, duration })) return jp.shot
   if (slot.externalClips.some((clip) => clip.name === slot.clip)) return
   const shot = catalog[slot.motion]?.[slot.clip]
   if (shot && duration !== undefined && Math.abs(shot.duration - duration) < 0.002) return shot
@@ -29,8 +33,11 @@ export function exShot(slot: Slot, duration?: number) {
 
 type Clip = { name: string; duration: number }
 
-function matchesPhase(phase: Clip, clip: Clip) {
-  return phase.name === clip.name && Math.abs(phase.duration - clip.duration) < 0.002
+function matchesPhase(phase: Clip & { shot?: Shot }, clip: Clip) {
+  if (phase.name !== clip.name) return false
+  // The roster gives animation duration. R98 playback uses the director's cut.
+  return Math.abs(phase.duration - clip.duration) < 0.002 ||
+    (!!phase.shot && Math.abs(directorDuration(phase.shot.id, phase.duration) - clip.duration) < 0.002)
 }
 
 function builtInBattle(slot: Slot, clip: Clip) {

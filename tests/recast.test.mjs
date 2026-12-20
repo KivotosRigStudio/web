@@ -1,3 +1,4 @@
+import { nativeFixtureRoot, nativeFixtureFile } from './recast-local-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -94,8 +95,8 @@ test('only detached head-weighted body islands move and outlines restore with th
   mesh.skeleton = new Skeleton([head, glasses, spine])
   outline.userData.isOutline = true
   mesh.add(outline)
-  const model = { bodyMeshes: [mesh], materialNames: () => ['Student_Body'] }
-  for (const include of [true, false]) {
+  for (const material of ['Student_Body', 'Student_Alpha']) for (const include of [true, false]) {
+    const model = { bodyMeshes: [mesh], materialNames: () => [material] }
     const selection = selectHeadAccessories(model, head, include)
     assert.equal(selection.has(mesh), true)
     assert.equal(outline.geometry, mesh.geometry)
@@ -279,13 +280,13 @@ test('EX seat discovery reads only the cast manifest and can recover from a netw
   assert.equal(count, 2)
 })
 
-const dir = 'public/jp-recast/'
+const dir = nativeFixtureRoot
 test('installed motion pack resolves each scene, performer and lens from local files', {
   skip: !existsSync(dir + 'index.json') && 'supply a local jp-recast bake',
 }, async t => {
   globalThis.document ??= { baseURI: 'https://fixtures.test/' }
   const data = parseRecastCatalog(JSON.parse(readFileSync(dir + 'index.json')))
-  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync('public' + url.pathname)))
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(nativeFixtureFile(url))))
   const signal = new AbortController().signal
   const index = new Map(data.actions.map(a => [a.id, a]))
   for (const action of index.values()) assert.ok(existsSync(dir + action.file), action.file)
@@ -480,9 +481,48 @@ test('a mounted face follows native morph changes even without baked mouth cues'
   }
 })
 
-test('disabled appearance overrides cannot enter through links or the public API', async () => {
+test('head donors follow their role and reset independently through the public API', async () => {
   const { recast } = await import('../src/services/recast.ts')
-  await stagePerformance({ playing: false, heads: { left: 'Mika', unknown: 'Hina' } }, setup)
-  assert.throws(() => recast.head('left', 'Mika'), /recast_head_disabled/)
+  await assert.rejects(stagePerformance({ heads: { unknown: 'Hina' } }, setup), /unknown_recast_role/)
+  const options = { playing: false, heads: { left: 'Mika' } }
+  await stagePerformance(options, () => ({
+    ...setup(), slots: [roleSlot(1, 'group/a', 'left', 'Aru', options)],
+  }))
+  assert.equal(store.getState().slots[0].headActor, 'Mika')
+  recast.head('left', 'Hina')
+  assert.equal(store.getState().slots[0].actor, 'Aru')
+  assert.equal(store.getState().slots[0].headActor, 'Hina')
+  recast.head('left')
   assert.ok(store.getState().slots.every(slot => !slot.headActor))
+})
+
+test('static motion grades work in both directions and seeded cross-casts stay in A/B', async () => {
+  const m = await import('../src/services/recastCompatibility.ts')
+  const id = 'model/Sakurako%20(Idol)/21'
+  const actor = 'Asuna (School Uniform)'
+  const row = m.compatibility(id, actor)
+  assert.deepEqual([row.clip, row.model, row.grade, row.reason], [439953, 2570977, 'D', 'body_prop'])
+  assert.deepEqual(m.compatibleActors(id, { grades: 'D', family: row.family }).find(x => x.actor === actor), row)
+  assert.deepEqual(m.compatibleActions(actor).find(x => x.id === id), row)
+  assert.equal(m.compatibility('model/missing/1', actor), undefined)
+  const models = m.compatibleActors(id).map(x => x.actor)
+  const pair = m.randomPair(98, models)
+  assert.deepEqual(m.randomPair(98, models.toReversed()), pair)
+  const scope = { actors: new Set([pair.actor]), motions: new Set([pair.id]) }
+  assert.deepEqual(m.randomPair(17, models, undefined, undefined, 'AB', scope), pair)
+  assert.throws(() => m.randomPair(17, models, undefined, undefined, 'AB', { ...scope, actors: new Set() }), /no_compatible_pair/)
+  assert.throws(() => m.randomPair(17, models, undefined, undefined, 'AB', { ...scope, motions: new Set() }), /no_compatible_pair/)
+  assert.notEqual(pair.actor, pair.source)
+  assert.match(pair.grade, /^[AB]$/)
+  assert.equal(m.partCompatibility('head', 'Mika', actor).reason, 'head_cut')
+  assert.equal(m.partCompatibility('weapon', 'Mika', actor).grade, 'C')
+  assert.equal(m.pickerFit('weapon', 'Mika', actor).risk, true)
+  assert.equal(m.pickerFit('weapon', 'Material Development Club Member', 'Yoshimi (Band)').blocked, true)
+  assert.equal(m.pickerFit('actor', actor, 'Hina', id).risk, true)
+  assert.equal(m.pickerFit('actor', actor, 'Hina', id, actor), undefined)
+  assert.equal(m.pickerFit('head', actor, actor), undefined)
+  assert.throws(() => m.randomPart(98, 'weapon', 'Yoshimi (Band)', ['Material Development Club Member'], 'ABCD'), /no_compatible_pair/)
+  assert.match(m.randomPart(98, 'halo', actor, models).grade, /^[AB]$/)
+  assert.throws(() => m.randomPart(98, 'head', actor, models), /no_compatible_pair/)
+  assert.throws(() => m.randomPair(98, models, actor, id), /no_compatible_pair/)
 })

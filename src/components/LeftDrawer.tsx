@@ -1,3 +1,7 @@
+import { nativeActuation } from '../services/nativeActuation'
+import { actionLabel } from './recast/motionLabels'
+import { hideNonBodyLabel, motionLabel } from '../i18n/nativeActuation'
+import { ActorList } from './recast/ActorPicker'
 import { CafeLibrary } from './CafeLibrary'
 import { JointLibrary } from './JointLibrary'
 import { PropLibrary } from './PropLibrary'
@@ -31,6 +35,9 @@ import { PickerFace, IconButton, Portrait, SelectBox, Tabs, useModelLabel } from
 const RecastLibrary = lazy(() => import('./recast/RecastLibrary'))
 
 const featuredTags = ['NPC', 'Default', 'Swimsuit', 'Dress', 'Band', 'Maid']
+function selectModel(target: AssignmentTarget, id: string) {
+  useStudioStore.getState().assign(target, id)
+}
 const CharacterCard = memo(function CharacterCard({
   model,
   actor,
@@ -44,7 +51,6 @@ const CharacterCard = memo(function CharacterCard({
   motion: boolean
   lang: Language
 }) {
-  const assign = useStudioStore.getState().assign
   const hasEx = !!exDonorForMotion(model.id)
   const outfit = model.tags.map((tag) => variantLabel(tag, lang)).join(' / ')
   return (
@@ -54,7 +60,7 @@ const CharacterCard = memo(function CharacterCard({
       aria-label={modelLabel(model, lang) + (hasEx ? ' · ' + translate(lang, 'hasEx') : '')}
       aria-pressed={target === 'actor' ? actor : motion}
       title={modelLabel(model, lang)}
-      onClick={() => assign(target, model.id)}
+      onClick={() => selectModel(target, model.id)}
     >
       <PickerFace id={model.id} />
       <span className="card-identity">
@@ -263,9 +269,20 @@ function ClipPicker() {
     }
   }
   const clips = runtime?.clips ?? []
+  const lang = useStudioStore(s => s.language)
+  const sourceUrl = useStudioStore(s => s.models.find(m => m.id === slot.motion)?.url)
+  const [hideNonBody, setHideNonBody] = useState(false)
+  // Imported takes can deliberately reuse an original name; never label those by name.
+  const imported = new Set(slot.externalClips?.map(c => c.name))
+  const scopes = clips.map(c => imported.has(c.name) ? undefined :
+    nativeActuation(slot.motion, slot.recast?.nativeClip?.name === c.name &&
+      Math.abs(slot.recast.nativeClip.duration - c.duration) < .001 ? slot.recast.nativeClip : c, sourceUrl))
+  const selectedScope = scopes[clips.findIndex(c => c.name === slot.clip)]
+  const caption = (name:string) => import.meta.env.LOCAL_PLAYER && lang==='zh' && !imported.has(name) && sourceUrl
+    ? actionLabel(name,lang) : name
   const term = query.trim().toLowerCase()
-  const filtered = clips.filter((clip) =>
-    (filter === 'all' || clip.category === filter) && clip.name.toLowerCase().includes(term),
+  const filtered = clips.filter((clip, i) => (!hideNonBody || !scopes[i]) &&
+    (filter === 'all' || clip.category === filter) && (clip.name.toLowerCase().includes(term) || caption(clip.name).toLowerCase().includes(term)),
   )
   return (
     <section className={'clip-picker' + (open ? ' open' : '')}>
@@ -299,14 +316,14 @@ function ClipPicker() {
       {importError && <small role="alert">{t('importError')}</small>}
       {open && (
         <>
-          <div className="chips ex-playback-controls">
+          {!slot.recast && <div className="chips ex-playback-controls">
             <ExSequenceControl key={slot.motion + '/' + slot.clip + '/sequence'} slot={slot} clips={clips} />
             <ShotToggle
               key={slot.motion + '/' + slot.clip}
               slot={slot}
               duration={clips.find((c) => c.name === slot.clip)?.duration}
             />
-          </div>
+          </div>}
           <label className="search-field clip-search">
             <Search size={13} />
             <input type="search" aria-label={t('clipSearch')} placeholder={t('clipSearch')} value={query}
@@ -320,9 +337,13 @@ function ClipPicker() {
                 </button>
               ),
             )}
+            {scopes.some(Boolean) && <button data-native-hide="" aria-pressed={hideNonBody}
+              onClick={() => setHideNonBody(!hideNonBody)}>{hideNonBodyLabel(lang)}</button>}
           </div>
+          {selectedScope && <small className="native-clip-notice" role="status">{motionLabel(lang, selectedScope, true)}</small>}
           <div className="clip-list">
             {filtered.map((c) => {
+              const scope = scopes[clips.indexOf(c)]
               const battle = slot.clip === c.name ? linkedExBattle(slot, clips) : undefined
               const parts = battle ? [c, battle] : c.chain === 'start' ? clipSequence(clips, c.name, true) : [c]
               return (
@@ -331,10 +352,11 @@ function ClipPicker() {
                   key={c.name}
                   aria-pressed={slot.clip === c.name}
                   onClick={() => setClip(c.name)}
-                  title={parts.map((p) => p.name).join(' → ')}
+                  data-native-scope={scope}
+                  title={parts.map((p) => p.name).join(' → ') + (scope ? ' · ' + motionLabel(lang, scope, true) : '')}
                 >
                   <i />
-                  <span>{c.name}</span>
+                  <span>{caption(c.name)}{scope && <small> · {motionLabel(lang, scope)}</small>}</span>
                   {parts.length > 1 ? (
                     <Link2 size={12} aria-label={t('chain')} />
                   ) : (
@@ -353,6 +375,25 @@ function ClipPicker() {
     </section>
   )
 }
+function StudioCharacters({ input }: { input: RefObject<HTMLInputElement | null> }) {
+  const t = useText(), label = useModelLabel(), slot = useActiveSlot()
+  const target = useStudioStore(s => s.ui.target)
+  return <div className="character-pane">
+    <div className="target-switch actor-target">
+      {(['actor','motion'] as const).map(role=><button key={role} aria-pressed={target===role}
+        title={t(role==='actor'?'chooseBody':'chooseDriver')+' · '+label(slot[role])}
+        onClick={()=>useStudioStore.getState().updateUI({target:role})}>
+        <b>{t(role==='actor'?'actorA':'motionB')}</b><span>{label(slot[role])}</span>
+      </button>)}
+      <button className="use-actor-motion" title={t('useActorMotion')} aria-label={t('useActorMotion')}
+        onClick={()=>selectModel('motion',slot.actor)}>A → B</button>
+    </div>
+    <ActorList key={target+slot.id} inputRef={input} target={target} selected={slot[target]} part={target==='actor'?'actor':undefined}
+      locked={target==='actor'&&slot.randomLocks?.actor} choose={id=>selectModel(target,id)}/>
+    <ClipPicker key={slot.id+slot.motion}/>
+  </div>
+}
+
 function Characters({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const t = useText(),
     slot = useActiveSlot(),
@@ -368,7 +409,7 @@ function Characters({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const scroll = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const extraTags = useMemo(() => extraOutfitTags(models, featuredTags), [models])
-  const filtered = useMemo(() => filterCharacters(models, search, school, tag), [models, search, school, tag])
+  const filtered = useMemo(() => filterCharacters(models,search,school,tag),[models,search,school,tag])
   useEffect(() => {
     if (list.current) list.current.scrollTop = 0
     if (scroll.current) scroll.current.scrollTop = 0
@@ -457,7 +498,7 @@ function Characters({ input }: { input: RefObject<HTMLInputElement | null> }) {
           {recent.length > 0 && (
             <div className="recent-picks" role="group" aria-label={t('recent')}>
               <History size={14} aria-hidden="true" />
-              {recent.map((id) => (
+              {recent.slice(0,5).map((id) => (
                 <button
                   key={id}
                   title={label(id)}
@@ -496,6 +537,14 @@ export function LeftDrawer() {
     setUI = useStudioStore((s) => s.updateUI)
   const slot = useActiveSlot()
   const count = useStudioStore((s) => s.models.length)
+  const local = import.meta.env.LOCAL_PLAYER
+  const multi = ui.left === 'joint' || ui.left === 'recast' && (ui.recastBrowse === 'lineup' || ui.recastBrowse === 'groups')
+  const furniture = ui.left === 'props' || ui.left === 'recast' && ui.recastBrowse === 'furniture'
+  const section = ui.left === 'recast' ? ui.recastBrowse : ui.left
+  const title = section === 'performances' ? t('navCinema') : multi ? t('lineupEditor') : furniture ? t('navProps') : section === 'ex' ? t('navEx') :
+    ui.left === 'cafe' ? t('cafeInteractions') : ui.left === 'characters' ? t('actorLibrary') : t('motionLibrary')
+  const tabs = multi ? [['lineup',t('customLineup')],['groups',t('jointLineup')],['joint',t('localImport')]] as const :
+    furniture ? [['furniture',t('furnitureScenes')],['props',t('equipment')]] as const : []
   const input = useRef<HTMLInputElement>(null)
   const [focusRequest, setFocusRequest] = useState(0)
   useEffect(() => {
@@ -512,16 +561,28 @@ export function LeftDrawer() {
       )
         return
       e.preventDefault()
-      setUI({ left: 'characters', leftOpen: true })
+      setUI({ left: local ? ui.left : 'characters', leftOpen: true })
       setFocusRequest((n) => n + 1)
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [setUI])
+  }, [setUI,ui.left])
   useEffect(() => {
     if (focusRequest) {
-      input.current?.focus()
-      input.current?.select()
+      const search = input.current ?? document.querySelector<HTMLInputElement>('.library-panel input[type=search]')
+      if (search?.offsetWidth) {
+        search.focus()
+        search.select()
+      } else {
+        const open = document.querySelector<HTMLButtonElement>('.rc-edit-shortcut, .rc-edit-cast[aria-expanded=false]')
+        if (open) {
+          open.click()
+          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.rc-work .cast-search input')?.focus())
+        } else {
+          setUI({ left:'characters', leftOpen:true })
+          requestAnimationFrame(() => input.current?.focus())
+        }
+      }
     }
   }, [focusRequest])
   return (
@@ -541,8 +602,8 @@ export function LeftDrawer() {
           <span className="panel-icon">
             <Archive size={18} />
           </span>
-          <h2>{t('library')}</h2>
-          <span className="counter">{count}</span>
+          <h2>{local ? title : t('library')}</h2>
+          {!local && <span className="counter">{count}</span>}
           <IconButton className="drawer-switch" label={t('showInspector')} onClick={() => setUI({ rightOpen: true })}>
             <SlidersHorizontal size={18} />
           </IconButton>
@@ -550,22 +611,27 @@ export function LeftDrawer() {
             <PanelLeftClose size={16} />
           </IconButton>
         </div>
-        <Tabs
+        {local && tabs.length>0 && <div className="panel-tabs" role="group" aria-label={title}>
+          {tabs.map(([key,name])=><button key={key} aria-pressed={section===key}
+            onClick={()=>setUI(key==='joint'||key==='props' ? {left:key,recastBrowse:undefined} :
+              {left:'recast',recastBrowse:key})}>{name}</button>)}
+        </div>}
+        {!local && <Tabs
           keys={['characters', 'jpLibrary', 'recast', 'cafe', 'joint', 'props'] as const}
           value={ui.left}
           onChange={(left) => setUI({ left, recastBrowse: undefined })}
           label={t('library')}
-        />
-        {ui.leftOpen && ui.left === 'characters' && <Characters input={input} />}
+        />}
+        {ui.leftOpen && ui.left === 'characters' && (local ? <StudioCharacters input={input}/> : <Characters input={input} />)}
         {/* Closing a drawer to view the stage must not cancel a pending EX. */}
-        {ui.left === 'jpLibrary' && <JpExLibrary key={slot.id} />}
+        {!local && ui.left === 'jpLibrary' && <JpExLibrary key={slot.id} />}
         {ui.left === 'recast' && (
           <Suspense fallback={<p className="empty-state" role="status">{t('preparing')}</p>}>
-            <RecastLibrary />
+            <RecastLibrary key={ui.recastBrowse} />
           </Suspense>
         )}
         {/* Keep the preview alive when the mobile drawer closes to show the stage. */}
-        <CafeLibrary hidden={ui.left !== 'cafe'} />
+        {(!local || ui.left === 'cafe') && <CafeLibrary hidden={ui.left !== 'cafe'} />}
         {ui.leftOpen && ui.left === 'joint' && <JointLibrary />}
         {ui.leftOpen && ui.left === 'props' && <PropLibrary />}
       </aside>

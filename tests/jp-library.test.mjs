@@ -6,6 +6,7 @@ import { JpExLibrary, exPickerRoster } from '../src/components/JpExLibrary.tsx'
 import { LeftDrawer } from '../src/components/LeftDrawer.tsx'
 import { describeClip } from '../src/engine/AnimationUtils.ts'
 import { exPairOptions, linkedExBattle } from '../src/engine/ExSequence.ts'
+import { directorDuration } from '../src/engine/ExPerformance.ts'
 import { exDonors, jpStudent, jpStudents } from '../src/engine/jpRoster.ts'
 import { languages, translate } from '../src/i18n/index.ts'
 import { modelLabel, normalizeSearch } from '../src/services/catalogSearch.ts'
@@ -33,6 +34,9 @@ test('every JP camera cut-in offers the valid sequence options for its own donor
       }
       assert.equal(options.shot, phase.shot)
       assert.equal(options.cutin.name, phase.name)
+      const playback = clips.map(c => c.name === phase.name
+        ? { ...c, duration: directorDuration(phase.shot.id, phase.duration) } : c)
+      assert.equal(exPairOptions(slot, playback)?.shot, phase.shot)
       assert.deepEqual(options.battles.map(b => b.name), donor.battles.map(b => b.name))
       for (const battle of options.battles) {
         assert.equal(linkedExBattle({ ...slot, exBattle: battle.name }, clips), battle)

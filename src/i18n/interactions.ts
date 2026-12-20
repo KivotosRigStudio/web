@@ -1,5 +1,7 @@
 import { localized as l } from './types'
 export const interactions = {
+  noSeparateWeapon: l('无独立武器', '独立した武器なし', '분리할 무기 없음', 'No separate weapon'),
+  noSeparateHalo: l('无独立光环', '独立したヘイローなし', '분리할 헤일로 없음', 'No separate halo'),
   vehicles: l('载具', '乗り物', '차량', 'Vehicles'),
   amp: l('音箱', 'アンプ', '앰프', 'Amplifier'),
   pedal: l('踏板', 'ペダル', '페달', 'Pedal'),

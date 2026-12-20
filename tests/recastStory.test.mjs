@@ -1,8 +1,9 @@
+import { nativeFixtureRoot } from './recast-local-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { AnimationClip, Group, Object3D, PerspectiveCamera, Quaternion, QuaternionKeyframeTrack, Vector3 } from 'three'
-import { storyTime } from '../src/engine/RecastTrack.ts'
+import { storyAudioParts, storyTime } from '../src/engine/RecastTrack.ts'
 import { smoothHeading, storyHeading } from '../src/engine/StoryHeading.ts'
 import { frameShoulder, frameStoryRole, previewMark, shoulderTake } from '../src/engine/StoryPreview.ts'
 import { parseRecastCatalog, parseNativeCatalog } from '../src/services/recastCatalog.ts'
@@ -11,6 +12,14 @@ import { sharedStorySource, storySource } from '../src/services/recastStory.ts'
 const part = (at, span, offset = 0, speed = 1) => ({ at, span, offset, speed })
 const clock = (...parts) => ({ fps: 60, parts })
 const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-7, x + ' != ' + y)
+
+test('audio follows the first director edit, leaving gaps silent and trimming overlapping repeats', () => {
+  assert.deepEqual(storyAudioParts(undefined, 6), [part(0, 6)])
+  const clip = clock(part(4, 1, .25, 2), part(8, 2, 1.25), part(12, 1, 4))
+  assert.deepEqual(storyAudioParts(clip, 16), [
+    part(.25, 1, 4, .5), part(1.25, 1, 4.5, .5), part(2.25, 1, 9), part(4, 1, 12),
+  ])
+})
 
 test('solo stage time inverts edits, resolves repeats and does not cross a hard cut on reverse seeks', () => {
   assert.equal(storyTime(undefined, 3.5), 3.5)
@@ -135,7 +144,7 @@ test('the solo camera keeps the live head in frame after a giant or a below-grou
   assert.equal(previewMark('other', parked), undefined)
 })
 
-const root = 'public/jp-recast/'
+const root = nativeFixtureRoot
 test('installed standalone story takes and their native aliases resolve a complete matching stage', {
   skip: !existsSync(root + 'index.json') && 'supply a local jp-recast bake',
 }, () => {

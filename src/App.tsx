@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { isStoryRoute, openStudioMode } from './components/StudioModes'
+import editorStyles from './index.css?inline'
 import { GuideModal } from './components/GuideModal'
 import { ExportModal } from './components/ExportModal'
 import { TopBar } from './components/TopBar'
@@ -6,25 +8,65 @@ import { Viewport3D } from './components/Viewport3D'
 import { LeftDrawer } from './components/LeftDrawer'
 import { RightInspector } from './components/RightInspector'
 import { TimelineDock } from './components/TimelineDock'
-import { useStudioStore } from './store/useStudioStore'
+import { useStudioStore, useText } from './store/useStudioStore'
 import { loadWikiCatalog } from './services/wikiCatalog'
 import { jpActorURL } from './services/jpActors'
 import { preloadModel } from './services/modelCache'
 import { firstExShot, loadExShot } from './engine/ExCamera'
-import { jpStudent } from './engine/jpRoster'
+import { exDonorForMotion, jpStudent } from './engine/jpRoster'
 import { hasExLayers, loadExLayers } from './engine/ExEffects'
 
+const StoryApp = lazy(() => import('./story/StoryApp'))
+
 export function App() {
-  const theme = useStudioStore((s) => s.theme),
-    lang = useStudioStore((s) => s.language),
-    ui = useStudioStore((s) => s.ui)
-  useEffect(() => {
-    document.documentElement.lang = lang
-    document.documentElement.dataset.theme = theme
-  }, [theme, lang])
+  const t = useText()
+  const [hash,setHash] = useState(location.hash)
+  const theme=useStudioStore(s=>s.theme)
+  const language=useStudioStore(s=>s.language)
+  useLayoutEffect(()=>{
+    document.documentElement.lang=language
+    document.documentElement.dataset.theme=theme
+  },[theme,language])
+  const story = isStoryRoute()
+  const hasSlot = useStudioStore(s=>s.slots.length>0)
+  useLayoutEffect(() => {
+    if (!import.meta.env.LOCAL_PLAYER) return
+    const change = () => {
+      if (isStoryRoute()) useStudioStore.getState().setTimeline({ playing: false })
+      setHash(location.hash)
+    }
+    window.addEventListener('hashchange',change)
+    return () => window.removeEventListener('hashchange',change)
+  }, [])
+  useLayoutEffect(() => {
+    if (import.meta.env.LOCAL_PLAYER && !story) openStudioMode(hash)
+  }, [hash,story])
+  if (story) return <Suspense fallback={<p>{t('loadingScene')}</p>}><StoryApp integrated/></Suspense>
+  return <><style>{editorStyles}</style>{hasSlot && <Editor/>}</>
+}
+
+function Editor() {
+  const ui = useStudioStore((s) => s.ui)
   useEffect(() => {
     let live = true
-    const query = new URLSearchParams(window.location.search)
+    const query = new URLSearchParams(location.hash && import.meta.env.LOCAL_PLAYER ? '' : window.location.search)
+    if (import.meta.env.LOCAL_PLAYER && !query.has('recast') && (query.has('jp') || query.has('ex'))) {
+      const source=query.get('jp') ?? query.get('ex')!
+      const donor=jpStudent(source) ?? exDonorForMotion(source)
+      const clip=query.get('clip')?.toLowerCase()
+      const shot=donor?.cutins.find(c=>c.shot && (!clip || c.source.toLowerCase()===clip ||
+        c.source.toLowerCase().endsWith('_'+clip+'_cutin')))?.shot
+      if (shot) {
+        query.set('recast','ex/'+shot.id)
+        if (query.has('actor'))query.set('role.main',query.get('actor')!)
+      } else {
+        const s = useStudioStore.getState()
+        s.updateUI({left:'recast',recastBrowse:'ex'})
+        s.updateSlot(s.slots[0].id,{jpStartup:'failed'})
+      }
+      query.delete('jp')
+      query.delete('ex')
+    }
     const motion = query.get('ex')
     const actor = query.get('actor') || motion
     const preset = motion && firstExShot(motion)
@@ -32,9 +74,12 @@ export function App() {
     const jp = jpStudent(query.get('jp') ?? undefined)
     const controller = new AbortController()
     let stopWatching: (() => void) | undefined
-    if (query.get('library') === 'recast') state.updateUI({ left: 'recast', leftOpen: true })
+    if (query.get('library') === 'recast') state.updateUI({ left: 'recast', leftOpen: true, recastBrowse: 'performances' })
     if (query.has('recast')) {
-      state.updateUI({ left: 'recast' })
+      const id=query.get('recast')!
+      const recastBrowse=id.startsWith('scene/')?'performances':id.startsWith('ex/')?'ex':id.startsWith('furniture/')?'furniture':
+        /^(group|combo)\//.test(id)?'groups':'model'
+      state.updateUI({ left: 'recast', recastBrowse })
       const slot = state.slots[0]
       state.updateSlot(slot.id, { jpStartup: 'loading' })
       void import('./services/recast').then(({ openRecast }) => openRecast(query, controller.signal))
@@ -111,7 +156,7 @@ export function App() {
     const onBreakpoint = () =>
       useStudioStore.getState().updateUI({ leftOpen: !breakpoint.matches, rightOpen: !breakpoint.matches })
     breakpoint.addEventListener('change', onBreakpoint)
-    void loadWikiCatalog().then(({ models, status }) => {
+    if (state.wiki === 'connecting') void loadWikiCatalog().then(({ models, status }) => {
       if (live) useStudioStore.getState().setCatalog(models, status)
     })
     return () => {

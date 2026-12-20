@@ -1,12 +1,13 @@
 import { fetchExAsset } from './exAssetLoading'
 import { jpAssets } from './jpAssets'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { loadExShot } from '../engine/ExCamera'
+import { loadDirectorCamera } from '../engine/ExCamera'
+import { prepareExMotion } from '../engine/ExPerformance'
 import { hasExLayers, loadExLayers } from '../engine/ExEffects'
 import type { JpPhase, JpStudent } from '../engine/jpRoster'
 import { useStudioStore } from '../store/useStudioStore'
 
-export async function readMotion(url: string, name: string, signal: AbortSignal) {
+export async function readMotion(url: string, name: string, signal: AbortSignal, shot?: JpPhase['shot']) {
   const response = await fetchExAsset(url, signal)
   if (!response.ok) throw Error('jpExLoadFailed')
   const bytes = await response.arrayBuffer()
@@ -21,7 +22,9 @@ export async function readMotion(url: string, name: string, signal: AbortSignal)
       : bytes
   signal.throwIfAborted()
   const gltf = await new GLTFLoader().parseAsync(buffer, '')
-  if (!gltf.animations.some((a) => a.name === name)) throw Error('jpExLoadFailed')
+  const clip = gltf.animations.find(a => a.name === name)
+  if (!clip || (shot && Math.abs(shot.duration - clip.duration) >= 0.002)) throw Error('jpExLoadFailed')
+  if (shot) await prepareExMotion(clip, shot.id, signal, shot.duration)
   return { buffer, clips: gltf.animations }
 }
 
@@ -45,8 +48,8 @@ export async function selectJpEx(
   const shot = first.shot
   const layers = shot && hasExLayers(shot.id) ? shot.id : undefined
   const [{ buffer, clips }] = await Promise.all([
-    readMotion(jpAssets.motions + student.file, first.name, signal),
-    shot && loadExShot(shot),
+    readMotion(jpAssets.motions + student.file, first.name, signal, shot),
+    shot && loadDirectorCamera(shot, signal),
   ])
   if (battle && !clips.some((clip) => clip.name === battle.name && Math.abs(clip.duration - battle.duration) < 0.002))
     throw Error('jpExLoadFailed')

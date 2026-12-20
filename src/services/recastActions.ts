@@ -1,7 +1,8 @@
+import { tagMotionFile, turretAction, turretCast } from '../engine/MotionBranch'
 import { AnimationClip } from 'three'
 import { initialRuntime, useStudioStore as store } from '../store/useStudioStore'
 import type { Vec3 } from '../engine/RigDefinition'
-import { loadRecastCatalog, readRecastMotion,
+import { loadRecastCatalog, missingTwinsActor, readRecastMotion,
   type PartSpec, type RecastAction, type RecastScene } from './recastCatalog'
 import { readStage, sharedStorySource, storySource } from './recastStory'
 import { castSnapshot, knownActor, roleSlot, stagePerformance, type PlayOptions } from './recastStage'
@@ -77,22 +78,29 @@ export function playAction(id: string, options: ActionOptions = {}, members?: re
     if (!scene) throw Error('unknown_recast:' + id)
     const requests = new Map<string, ReturnType<typeof readRecastMotion>>()
     const load = (action: RecastAction) => {
-      let result = requests.get(action.file)
+      const key = action.file + '\u0000' + action.rig
+      let result = requests.get(key)
       if (!result) {
         result = readRecastMotion(action, signal)
-        requests.set(action.file, result)
+        requests.set(key, result)
       }
       return result
     }
     const matched = members && sharedStorySource(members.map(m => actions.get(m.action)!), catalog.scenes)
     const source = single ? storySource(single, catalog.scenes) : matched?.source
     const story = scene.kind === 'story' || !!matched
+    const turret = turretAction(id)
+    const extras = turret ? turretCast.filter(r => options.actors?.[r.key]) : []
+    const roles: RecastScene['roles'] = [...scene.roles]
+    if (turret) for (const r of extras) roles.push({key:r.key, parts:[full(actions.get(turret)!)]})
     const [stage, slots] = await Promise.all([
       readStage(scene, options, signal, source),
-      Promise.all(scene.roles.map(async (role, i) => {
+      Promise.all(roles.map(async (role, i) => {
+        const twin = extras.find(r => r.key === role.key)
         const sources = role.parts.map(p => actions.get(p.action)!)
+        if (!twin && sources.some(a => missingTwinsActor(a.id, a.actor))) throw Error('missing_twins_actor')
         const first = sources[0]
-        const slot = roleSlot(i + 1, id, role.key, first.actor, options)
+        const slot = roleSlot(i + 1, id, role.key, twin?.actor ?? first.actor, options)
         const files = await Promise.all(sources.map(load))
         signal.throwIfAborted()
         const parts = role.parts.map((p, j) => ({ ...p, clip: files[j].clip, mouth: sources[j].mouth }))
@@ -106,8 +114,9 @@ export function playAction(id: string, options: ActionOptions = {}, members?: re
         slot.yaw = slot.rotation[1] * Math.PI / 180
         slot.recast = { ...slot.recast!, parts, worldSpace: story,
           hideProps: scene.kind === 'formation' || first.mapping === 'gesture',
-          file: native ? undefined : files[0].file }
-        slot.weapon.source = native && story ? 'motionB' : 'hidden'
+          file: twin ? tagMotionFile(new File([files[0].file], twin.rig + '.glb'), twin.rig) :
+            native ? undefined : files[0].file }
+        slot.weapon.source = twin ? 'actorA' : native && story ? 'motionB' : 'hidden'
         // Keep one absolute clock per seat. The engine selects original clips
         // at runtime instead of interpolating across cuts or inactive windows.
         slot.externalClips = [single && parts.length === 1

@@ -1,9 +1,9 @@
-import { ArrowLeftRight, CornerDownRight, LoaderCircle, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, UserRoundPen, CornerDownRight, LoaderCircle, RotateCcw } from 'lucide-react'
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { roleActive } from '../../engine/RecastTrack'
 import { recast } from '../../services/recast'
 import { loadNativeCatalog } from '../../services/recastCatalog'
-import { headSwapEnabled, knownActor } from '../../services/recastStage'
+import { knownActor } from '../../services/recastStage'
 import { filterCharacters, modelLabel, normalizeSearch } from '../../services/catalogSearch'
 import { useActiveSlot, useStudioStore, useText, type Slot } from '../../store/useStudioStore'
 import { IconButton, PickerFace, useModelLabel } from '../shared'
@@ -12,6 +12,7 @@ import { useLabels, type Label } from './labels'
 import type { Card } from './library'
 import { screenOrder, screenSide } from './positions'
 import { ViewControls } from './ViewControls'
+import { StudioCast } from './CastPicker'
 
 function Seat({ slot, source, selected, report }: {
   slot: Slot; source: string; selected: number; report: (message?: Label) => void
@@ -24,7 +25,7 @@ function Seat({ slot, source, selected, report }: {
   const side = screenSide(track.scene, track.role)
   const role = side ? l(side) : /^copy\d+$/.test(track.role) ? l('copy') + ' ' + track.role.slice(4)
     : /^partner\d+$/.test(track.role) ? l('partner') + ' ' + track.role.slice(7)
-    : track.role === 'main' ? l('main') : String(slot.id)
+    : track.role === 'rider' ? l('rider') : track.role === 'main' ? l('main') : String(slot.id)
   const name = label(slot.actor)
   const head = slot.headActor && label(slot.headActor)
   const detail = [head && l('head') + ' · ' + head, normalizeSearch(source) !== normalizeSearch(name) && l('source') + ' · ' + source].filter(Boolean).join(' / ')
@@ -117,13 +118,14 @@ export function CastPanel({ card, report }: { card?: Card; report: (message?: La
   const slot = useActiveSlot()
   const runtime = useStudioStore(s => s.runtime[s.activeId])
   const [head, setHead] = useState(false)
+  const [editing, setEditing] = useState(false)
   const track = slot.recast!
   const cast = screenOrder(track.scene, slots.filter(s => s.recast?.scene === track.scene), s => s.recast!.role)
   const original = track.originalActor ?? card?.actors[card.roles.indexOf(track.role)]
   const canRestore = original && slot.actor !== original && knownActor(original)
   return (
     <>
-      <ViewControls report={report} />
+      <ViewControls report={report} edit={import.meta.env.LOCAL_PLAYER ? () => setEditing(true) : undefined} />
       <div className="rc-seats" role="group" aria-label={l('roles')}>
         {cast.map(member => {
           const r = member.recast!
@@ -136,11 +138,19 @@ export function CastPanel({ card, report }: { card?: Card; report: (message?: La
         {!head && <button className="rc-link" onClick={() => recast.head(slot.id)}>{l('resetHead')}</button>}
       </div>}
       {runtime?.status === 'error' && <small role="alert">{l('actorError')}</small>}
+      {import.meta.env.LOCAL_PLAYER ? <>
+        <button className="rc-edit-cast" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+          {editing ? <ArrowLeft size={15}/> : <UserRoundPen size={15}/>}
+          <b>{editing ? l('resume') : t('recast')}</b>
+          <span>{label(slot.actor)}</span>
+        </button>
+        <StudioCast/>
+      </> : <>
       <div className="rc-tools">
-        {headSwapEnabled ? <div className="rc-choice" role="group" aria-label={t('appearance')}>
+        <div className="rc-choice" role="group" aria-label={t('appearance')}>
           <button aria-pressed={!head} onClick={() => setHead(false)}>{l('body')}</button>
           <button aria-pressed={head} onClick={() => setHead(true)}>{l('head')}</button>
-        </div> : <strong>{l('body')}</strong>}
+        </div>
         <button className="rc-link" disabled={head ? !slot.headActor : !canRestore}
           title={head || !original ? l('restore') : l('restore') + ' · ' + label(original)}
           onClick={() => {
@@ -154,6 +164,7 @@ export function CastPanel({ card, report }: { card?: Card; report: (message?: La
       {head && runtime?.headAvailable === false && runtime.status === 'ready'
         ? <p className="empty-state" role="status">{l('combinedHead')}</p>
         : <ActorGrid id={slot.id} selected={head ? slot.headActor : slot.actor} head={head} />}
+      </>}
     </>
   )
 }

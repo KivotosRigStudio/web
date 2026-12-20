@@ -5,8 +5,17 @@ export { languages } from './types'
 import { guideMessages } from './guide'
 import { exportMessages } from './exports'
 import { interactions } from './interactions'
+import { studioMessages } from './studio'
 
 export const messages = {
+  restorePositions: localized('恢复原站位','元の配置に戻す','원래 위치 복원','Restore positions'),
+  playMotionEx: localized('用当前角色播放 B 的 EX','A で B の EX を再生','A로 B의 EX 재생','Play B’s EX with A'),
+  poseWarning: localized('姿势或挂点可能偏移','姿勢や装備にずれの可能性','포즈·장비 위치 차이 가능','Pose or gear may shift'),
+  editShot: localized('在工作室精调此分镜','スタジオでこのカットを編集','스튜디오에서 이 장면 편집','Edit this shot in Studio'),
+  cinemaExport: localized('图片与视频导出','画像・動画の書き出し','이미지 및 영상 내보내기','Export images and video'),
+  useActorMotion: localized('采用角色 A 的动作', 'A のモーションを使う', 'A의 모션 사용', 'Use A’s motions'),
+  navCinema: localized('三维演出','3D 演出','3D 연출','3D scenes'),
+  ...studioMessages,
   ...interactions,
   ...guideMessages,
   ...exportMessages,
@@ -242,7 +251,7 @@ export const messages = {
   face: localized("面部", "顔", "얼굴", "Face"),
   group: localized("全组", "全員", "그룹", "Full group"),
   reset: localized("自动取景", "自動フレーム", "자동 구도", "Auto-frame"),
-  cache: localized("模型缓存", "モデルキャッシュ", "모델 캐시", "Model cache"),
+  cache: localized("素材缓存", "素材キャッシュ", "리소스 캐시", "Asset cache"),
   clearCache: localized("清除缓存", "キャッシュを消去", "캐시 지우기", "Clear cache"),
   cacheUnavailable: localized("缓存不可用", "キャッシュ利用不可", "캐시 사용 불가", "Cache unavailable"),
   cacheBusy: localized("正在清除…", "消去中…", "삭제 중…", "Clearing…"),
@@ -258,6 +267,8 @@ export const messages = {
   loading: localized("载入模型中", "モデル読み込み中", "모델 불러오는 중", "Loading model"),
   preparing: localized("准备场景中", "シーンを準備中", "장면 준비 중", "Preparing scene"),
   modelError: localized("模型载入失败。请重试或打开本地 GLB。", "読み込みに失敗しました。再試行するか、ローカルの GLB を開いてください。", "모델을 불러오지 못했습니다. 다시 시도하거나 로컬 GLB를 여세요.", "Model unavailable. Retry or open a local GLB."),
+  viewportModuleError: localized("3D 播放器文件加载失败。重试会刷新本页。", "3D プレイヤーを読み込めませんでした。再試行でページを再読み込みします。", "3D 플레이어 파일을 불러오지 못했습니다. 다시 시도하면 페이지를 새로 고칩니다.", "The 3D player files did not load. Retry to reload this page."),
+  viewportSceneError: localized("3D 播放器未能初始化场景，请重试。", "3D シーンを初期化できませんでした。再試行してください。", "3D 장면을 초기화할 수 없습니다. 다시 시도하세요.", "The 3D scene could not initialize. Please retry."),
   webglError: localized("此设备无法启动 WebGL 2。", "この端末で WebGL 2 を起動できません。", "이 장치에서 WebGL 2를 시작할 수 없습니다.", "WebGL 2 could not start on this device."),
   retry: localized("重试", "再試行", "다시 시도", "Retry"),
   openGlb: localized("打开本地 GLB", "ローカル GLB を開く", "로컬 GLB 열기", "Open local GLB"),

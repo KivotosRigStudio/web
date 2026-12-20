@@ -141,6 +141,11 @@ test('unavailable, software and failed adapters fall back before allocating comp
 })
 
 // Two triangles share a geometric edge across both a UV split and a GLTF primitive boundary.
+// Cloth-only scene fixtures have no original motion or serialized event receiver.
+const eventlessModel=()=>({animations:[],releaseNativeEventMorphs(){},syncNativeRenderEvents(tracks){
+  assert.ok(!tracks?.length, 'an eventless cloth fixture must not receive a native renderer directive')
+}})
+
 // The first copy of the waist is cloth-weighted, the second is anchored to the pelvis.
 function fixture(t, sparse = false) {
   const root = new Group(),
@@ -621,7 +626,7 @@ test('scene capture publishes GPU results before drawing and cannot draw after i
   const slot = { ...original.slots[0], motion: 'driver', rig: defaultRig() }
   const engine = {
     actorModel: model,
-    driverModel: {},
+    driverModel: eventlessModel(),
     colliders,
     duration: 2,
     sample() {},
@@ -972,7 +977,7 @@ test('scene loop rollover preserves the fine mesh while seek, placement, clip an
   const boneResets = []
   const timesteps = []
   const engine = {
-    actorModel: {}, driverModel: {}, duration: 1, setClip() {},
+    actorModel: eventlessModel(), driverModel: eventlessModel(), duration: 1, setClip() {},
     sample(_time, dt) { timesteps.push(dt) },
     reset(keepSpring) { boneResets.push(keepSpring) },
   }

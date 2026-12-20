@@ -1,5 +1,6 @@
 import { fetchExAsset } from '../services/exAssetLoading'
 import { jpAssets } from '../services/jpAssets'
+import { exDataRoot, exVehicle } from './ExPerformance'
 import type { UnityTextureSampler } from './ExUnityTexture'
 import {
   Color,
@@ -81,12 +82,12 @@ const packs = new Map<string, Promise<LightPack>>()
 const ready = new Map<string, LightPack>()
 
 export async function loadExLighting(id: string) {
-  if (!indexed.has(id)) return
+  if (!indexed.has(id) && id !== exVehicle.id) return
   if (!packs.has(id)) {
     const base = jpAssets.camera
     packs.set(
       id,
-      fetchExAsset(base + id + '-lighting.json')
+      fetchExAsset(id === exVehicle.id ? exDataRoot + 'vehicle/lighting.json' : base + id + '-lighting.json')
         .then(async (r) => {
           if (!r.ok) throw Error('effectLoadFailed')
           const pack: LightPack = await r.json()

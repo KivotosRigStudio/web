@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import type { SceneManager } from '../engine/SceneManager'
-import { exportClip } from '../engine/GifExporter'
+import { exportClip, type CaptureScene, type CaptureInput } from '../engine/GifExporter'
 import { clipTiming, exportFps, type ExportFormat, type ExportProgress } from '../engine/exportSpec'
-import { useStudioStore } from './useStudioStore'
+import { donorsReady, useStudioStore } from './useStudioStore'
+import { customMusicCues, outputLevel, useMixer } from './audioSettings'
 
 type Result = Omit<Awaited<ReturnType<typeof exportClip>>, 'blob'> & { url: string; bytes: number }
 type DonorError = 'haloFailed' | 'propFailed'
@@ -22,13 +23,12 @@ export function exportDonorError(s: ReturnType<typeof useStudioStore.getState>):
   }
 }
 export function exportReady(s: ReturnType<typeof useStudioStore.getState>) {
-  const activeSlot = s.slots.find(slot => slot.id === s.activeId)
   return (
     s.timeline.duration > 0 &&
     s.timeline.trimEnd > s.timeline.trimStart &&
-    (!activeSlot?.exCamera || s.runtime[s.activeId]?.faceTextures?.donorStatus !== 'loading') &&
     !exportDonorError(s) &&
-    s.slots.every((slot) => s.runtime[slot.id]?.status === 'ready' &&
+    s.slots.every((slot) => (!slot.exCamera || s.runtime[slot.id]?.faceTextures?.donorStatus !== 'loading') &&
+      donorsReady(slot, s.runtime[slot.id]) && s.runtime[slot.id]?.status === 'ready' &&
       s.runtime[slot.id]?.headStatus !== 'loading' && (!slot.headActor || s.runtime[slot.id]?.headStatus === 'ready')) &&
     s.props.every((prop) => !prop.visible || prop.status === 'ready')
   )
@@ -46,7 +46,7 @@ export function closeExport() {
   controller?.abort()
   useExportSession.setState({ job: null })
 }
-export async function startExport(format: ExportFormat) {
+export async function startExport(format: ExportFormat, cinema?:{scene:CaptureScene;input:CaptureInput}) {
   if (active || useExportSession.getState().job) return
   const s = useStudioStore.getState()
   const donorError = exportDonorError(s)
@@ -61,19 +61,31 @@ export async function startExport(format: ExportFormat) {
       useExportSession.setState({ job: { status: 'busy', format, progress: p } })
   }
   try {
-    const total = clipTiming(s.timeline, exportFps(format, s.exportSettings.fps), format).frames
+    const timing = clipTiming(cinema?.input.timeline??s.timeline, exportFps(format, cinema?.input.settings.fps??s.exportSettings.fps), format)
+    const total = format==='still'?1:timing.frames
     progress({ phase: 'capturing', current: 0, total, percent: 0 })
-    if (!scene) throw Error('stageUnavailable')
+    const source=cinema?.scene??scene
+    if (!source) throw Error('stageUnavailable')
+    const materials = !cinema && scene?.pendingMaterials
+    if (materials) await materials
+    controller.signal.throwIfAborted()
+    const mixer=useMixer.getState()
+    const original=s.slots[0]?.recast?.audio
+    const sound=(format==='mp4'||format==='webm')&&s.exportSettings.audio!==false&&outputLevel(mixer)>0
     const { blob, ...spec } = await exportClip(
-      scene,
+      source,
       format,
-      {
+      cinema?.input??{
         stage: s.stage,
         timeline: s.timeline,
         theme: s.theme,
         settings: s.exportSettings,
         viewport: s.viewport,
         springs: s.slots.some((slot) => slot.rig.spring.enabled),
+        stillTime:s.timeline.time,
+        audio: sound && original && !mixer.custom ? {...original,gain:outputLevel(mixer)*mixer.bgm}:undefined,
+        extraAudio:sound?customMusicCues(timing.start,timing.duration,s.timeline.speed,mixer):undefined,
+        nativeSound:sound?scene?.exportNativeSounds?.():undefined,
       },
       controller.signal,
       progress,

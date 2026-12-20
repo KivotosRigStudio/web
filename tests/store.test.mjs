@@ -1,12 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectBrowserLanguage, useStudioStore, initialRuntime, formationStartWindow } from '../src/store/useStudioStore.ts'
+import { notifyRecastDraw } from '../src/engine/RecastTrack.ts'
 import { newProp } from '../src/engine/PropTypes.ts'
 import { jointCombos } from '../src/data/jointCombos.ts'
 import { jpMotionStudent } from '../src/engine/jpRoster.ts'
 
 test.beforeEach(() => useStudioStore.setState(useStudioStore.getInitialState(), true))
 const findSlot = (slots, id) => slots.find((slot) => slot.id === id)
+
+test('recent selections require a successful draw of the selected model and part', () => {
+  const s = useStudioStore.getState(), id = s.activeId
+  const recent = () => useStudioStore.getState().recentPicks
+  s.castActor(id, 'Aru')
+  s.remember('Aru', 'actor')
+  s.updateRuntime(id, { status: 'loading' })
+  notifyRecastDraw()
+  assert.deepEqual(recent(), [])
+  s.castActor(id, 'Hina')
+  s.remember('Hina', 'actor')
+  s.updateRuntime(id, { status: 'ready' })
+  notifyRecastDraw()
+  assert.deepEqual(recent(), ['Hina'])
+  s.updateSlot(id, { halo: { ...s.slots[0].halo, source: 'donorC', donor: 'Mika' } })
+  s.remember('Mika', 'halo')
+  s.updateRuntime(id, { haloDonorError: true })
+  notifyRecastDraw()
+  s.setSlotRig(id, { eyeSource: 'donorC', faceDonor: 'Airi', mouthSource: 'donorC', mouthDonor: 'Aru' })
+  s.remember('Aru', 'face-mouth')
+  s.updateRuntime(id, { faceTextures: { donorStatus: 'loading' } })
+  notifyRecastDraw()
+  assert.deepEqual(recent(), ['Hina'])
+  s.updateRuntime(id, { faceTextures: { donorStatus: 'error', eyeFailed: true, mouthDonor: { mouth: true } } })
+  notifyRecastDraw()
+  assert.deepEqual(recent(), ['Aru', 'Hina'])
+})
 
 test('choosing actor A keeps a linked EX loading until motion B or its clip changes', () => {
   const store = useStudioStore.getState()
@@ -181,6 +209,23 @@ test('useStudioStore: core actions, slots, formation, runtime, timeline, stage, 
   s.setExport({ fps: 15 })
   assert.equal(useStudioStore.getState().exportSettings.fps, 15)
   s.setExport({ fps: 20 })
+})
+
+test('removing a partner leaves the paused pose, trim and restored slot ID available', () => {
+  const s = useStudioStore.getState()
+  s.loadFormation(jointCombos.find(c => c.id === 'toramaru'), [[], []])
+  const [first, second] = useStudioStore.getState().slots
+  s.updateRuntime(first.id, {
+    ...initialRuntime(), status: 'ready', clips: [{ name: first.clip, duration: 8, category: 'victory' }],
+  })
+  s.setTimeline({ trimStart: .1, trimEnd: .9 })
+  s.seek(3.2)
+  s.removeSlot(second.id)
+  const { timeline, joint } = useStudioStore.getState()
+  assert.deepEqual([timeline.playing, timeline.time, timeline.trimStart, timeline.trimEnd], [false, 3.2, .1, .9])
+  assert.deepEqual(joint.original.map(slot => slot.id), [first.id, second.id])
+  s.addSlot()
+  assert.notEqual(useStudioStore.getState().activeId, second.id)
 })
 
 test('useStudioStore: swap() must clear stale slot.socket', () => {

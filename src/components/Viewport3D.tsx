@@ -4,12 +4,15 @@ import { droppedFiles, parseFurnitureFiles, mountFurniture } from '../services/f
 import { jointCombos } from '../data/jointCombos'
 import { jointErrorMessage, jointSlug, loadJoint } from '../services/jointLoader'
 import type { MessageKey } from '../i18n'
+import { viewportBootIssue, type ViewportBootIssue } from '../services/viewportBoot'
 import type { SceneManager } from '../engine/SceneManager'
 import { useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
 import { CropOverlay } from './CropOverlay'
 import { bindExportScene } from '../store/exportSession'
 import { cameraPresets, IconButton, useModelLabel } from './shared'
 
+import { sceneInfo } from './recast/sceneLabels'
+import { actionLabel } from './recast/motionLabels'
 import { activeClipName } from '../store/activeClip'
 import { exShot } from '../engine/ExSequence'
 
@@ -76,7 +79,7 @@ export function Viewport3D() {
     host = useRef<HTMLDivElement>(null),
     manager = useRef<SceneManager | null>(null),
     file = useRef<HTMLInputElement>(null)
-  const [webglFailed, setFailed] = useState(false),
+  const [bootIssue, setBootIssue] = useState<ViewportBootIssue | null>(null),
     [mount, setMount] = useState(0),
     [dropError, setDropError] = useState<MessageKey | null>(null)
   const slot = useActiveSlot(),
@@ -85,7 +88,7 @@ export function Viewport3D() {
   const shot = slot.exCamera && exShot(slot, runtime?.clips.find((c) => c.name === slot.clip)?.duration)
   const exTab = useStudioStore((s) => s.ui.left === 'jpLibrary')
   const authored = useStudioStore(s => !s.camera.recastFocus && s.slots.some(item =>
-    !!item.recast?.camera || !!item.recast?.orbitFrom || (!!item.recast?.separateCopies && !!item.exCamera)))
+    !!item.recast?.camera || !!item.recast?.orbitFrom || (!!item.recast?.scene.startsWith('ex/') && !!item.exCamera)))
   const framed = exTab || authored || !!(shot && slot.exCamera === shot.id)
   const viewfinder = useStudioStore(
     (s) => s.exportSettings.showViewfinder || (s.ui.rightOpen && s.ui.right === 'export' &&
@@ -122,35 +125,49 @@ export function Viewport3D() {
     return () => observer.disconnect()
   }, [leftOpen, rightOpen, framed])
   useEffect(() => {
-    let active = true
+    let active = true, moduleLoaded = false
     void import('../engine/SceneManager')
       .then(({ SceneManager }) => {
         if (!active || !host.current) return
-        manager.current = new SceneManager(host.current)
+        moduleLoaded = true
+        manager.current = new SceneManager(host.current, !!import.meta.env.LOCAL_PLAYER)
         bindExportScene(manager.current)
-        setFailed(false)
+        setBootIssue(null)
       })
-      .catch(() => {
-        if (active) setFailed(true)
+      .catch((error: unknown) => {
+        if (active) setBootIssue(viewportBootIssue(moduleLoaded, error))
       })
     return () => {
       active = false
       bindExportScene(null)
       manager.current?.dispose()
+      if (import.meta.env.LOCAL_PLAYER) manager.current?.renderer.forceContextLoss()
       manager.current = null
     }
   }, [mount])
-  const failed = webglFailed || runtime?.status === 'error',
+  const failed = !!bootIssue || runtime?.status === 'error',
     loading = !failed && runtime?.status !== 'ready'
   const phase = useStudioStore(activeClipName)
   const showingExCamera = shot && slot.exCamera === shot.id && phase === slot.clip
   const multiple = useStudioStore((s) => s.slots.length > 1)
-  const clipCaption = [slot.actor !== slot.motion && t('motion') + ' ' + label(slot.motion), phase]
+  const lang = useStudioStore(s => s.language)
+  const scene = slot.recast?.scene
+  const furniture = useStudioStore(s => s.props.find(p => p.id === slot.recast?.ownedProp)?.name)
+  const source = slot.motion.startsWith('local:motion:') && scene ? slot.recast?.originalActor : slot.motion
+  const localized = import.meta.env.LOCAL_PLAYER && phase && (scene || !slot.externalClips?.some(c=>c.name===phase))
+    ? scene?.startsWith('furniture/') ? furniture ?? t('furnitureScenes')
+      : scene?.startsWith('ex/') ? t(phase===slot.exBattle ? 'skillPhase' : 'cutinPhase')
+      : sceneInfo.get(scene ?? '')?.title[lang] ?? actionLabel(phase,lang)
+    : phase
+  const clipCaption = [source && slot.actor !== source && t('motion') + ' ' + label(source), localized]
     .filter(Boolean).join(' · ') || t('clips')
   const showPoster = (failed || loading) && slot.actor === 'Hina (Dress)' && slot.actor === slot.motion
   const retry = () => {
-    if (webglFailed) {
-      setFailed(false)
+    if (bootIssue === 'viewportModuleError') {
+      // Browsers may cache a rejected ES module; a new document gets a new module map.
+      window.location.reload()
+    } else if (bootIssue) {
+      setBootIssue(null)
       setMount((n) => n + 1)
     } else manager.current?.retry(slot.id)
   }
@@ -241,13 +258,13 @@ export function Viewport3D() {
           <div className={'load-state' + (showPoster ? ' with-poster' : '')} role="status">
             {failed ? (
               <>
-                <span>{t(webglFailed ? 'webglError' : 'modelError')}</span>
+                <span>{t(bootIssue ?? 'modelError')}</span>
                 <div>
                   <button onClick={retry}>
                     <RefreshCw size={13} />
                     {t('retry')}
                   </button>
-                  {!webglFailed && (
+                  {!bootIssue && (
                     <button onClick={() => file.current?.click()}>
                       <FolderOpen size={14} />
                       {t('openGlb')}
@@ -277,9 +294,14 @@ export function Viewport3D() {
               <strong>{label(slot.actor)}</strong>
               {multiple && <b className="slot-tag">{t('slot')} {slot.id}</b>}
             </div>
-            <button className="clip-caption" title={t('clips') + ' · ' + clipCaption}
+            <button className="clip-caption" title={[t('clips'),clipCaption,phase && phase!==localized ? phase : ''].filter(Boolean).join(' · ')}
               onClick={() => {
-                useStudioStore.getState().updateUI({ leftOpen: true, left: 'characters', clipsOpen: true })
+                const {ui,updateUI}=useStudioStore.getState()
+                if (import.meta.env.LOCAL_PLAYER && ui.left !== 'characters') {
+                  updateUI({ leftOpen: true, clipBrowser:ui.left==='recast' ? 1 : undefined })
+                  return
+                }
+                updateUI({ leftOpen: true, left: 'characters', clipsOpen: true })
                 requestAnimationFrame(() => document.getElementById('clip-heading')?.focus())
               }}>{clipCaption}</button>
           </div>

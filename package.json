@@ -8,9 +8,12 @@
     "build": "tsc --noEmit && vite build",
     "build:published": "tsc --noEmit && vite build --mode published --base=/kivotos-rig-studio/",
     "build:space": "npm run build:published",
+    "build:local": "tsc --noEmit && vite build --mode localpreview --base=/kivotos-rig-studio/ --outDir dist-local",
+    "preview:local": "vite preview --mode localpreview --base=/kivotos-rig-studio/ --outDir dist-local --host 127.0.0.1",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-transform-types --import ./tests/loader.mjs --test tests/*.test.mjs",
+    "test:local": "node tools/run_recast_local_tests.mjs",
     "test:coverage": "node --experimental-transform-types --import ./tests/loader.mjs --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/vendor/**' tests/*.test.mjs"
   },
   "dependencies": {

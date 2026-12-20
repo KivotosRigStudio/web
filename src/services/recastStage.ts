@@ -1,12 +1,16 @@
 import { onRecastDraw, roleActive, roleWindows } from '../engine/RecastTrack'
+import type { faceSelection } from '../engine/RigDefinition'
 import type { MountedProp } from '../engine/PropTypes'
-import { createSlot, initialRuntime, useStudioStore as store, type CameraPreset, type Slot } from '../store/useStudioStore'
+import { createSlot, donorsReady, initialRuntime, useStudioStore as store, type CameraPreset, type Slot } from '../store/useStudioStore'
+import { actorByStudentRef, directActorId } from './recastActorSources'
+import { jpAssets } from './jpAssets'
 import { snapshotModels } from './wikiCatalog'
+import { useMixer } from '../store/audioSettings'
 
-// Keep the donor implementation available for offline compatibility testing.
-export const headSwapEnabled = false
-
+export type CastEquipment = Pick<Slot, 'weapon' | 'halo' | 'randomLocks'> & { rig?: ReturnType<typeof faceSelection> }
 export interface PlayOptions {
+  rider?: boolean
+  equipment?: Readonly<Record<string, CastEquipment>>
   actors?: Readonly<Record<string, string>>
   heads?: Readonly<Record<string, string>>
   signal?: AbortSignal
@@ -22,11 +26,17 @@ export interface CastStage {
   duration: number
   wide?: boolean
   chain?: boolean
+  comboId?: string
 }
 
-function actorKey(id?: string) {
+function actorKey(id?: string): string | undefined {
   if (typeof id !== 'string' || !id) return
   const s = store.getState()
+  if (/^student:/i.test(id)) {
+    const exact = actorByStudentRef(id, !!jpAssets.actors)
+    return exact && actorKey(exact)
+  }
+  if (id.startsWith('jp-actor:')) return jpAssets.actors && directActorId(id) ? id : undefined
   if (id.startsWith('local:')) return !id.startsWith('local:motion:') && s.localFiles[id] ? id : undefined
   const key = id.normalize('NFKC')
   // JP labels occasionally use an ASCII character where the library uses a full-width one.
@@ -45,12 +55,16 @@ function requireActor(id: string) {
 export function roleSlot(id: number, scene: string, role: string, source: string | undefined, options: PlayOptions) {
   const state = store.getState()
   const originalActor = actorKey(source)
+  if (source && !originalActor && options.actors?.[role] === undefined)
+    throw Error('unavailable_recast_original:' + source)
+  // Actorless mocap may intentionally borrow the active body; do not claim that
+  // this body, or an explicitly chosen substitute, is the original game actor.
   const actor = options.actors?.[role] ?? originalActor ?? state.slots.find(s => s.id === state.activeId)?.actor
   if (!actor) throw Error('missing_recast_actor')
   const slot = createSlot(id, requireActor(actor))
-  const head = headSwapEnabled ? options.heads?.[role] : undefined
+  const head = options.heads?.[role]
   if (head !== undefined) slot.headActor = requireActor(head)
-  slot.recast = { scene, role, originalActor: originalActor ?? slot.actor }
+  slot.recast = { scene, role, originalActor }
   slot.rig.rootMode = 'prop-locked'
   return slot
 }
@@ -61,6 +75,7 @@ export function castSnapshot() {
     slot: slot.id, scene: slot.recast?.scene, role: slot.recast?.role,
     actor: slot.actor, headActor: slot.headActor, headStatus: runtime[slot.id]?.headStatus,
     clip: slot.clip, status: runtime[slot.id]?.status ?? 'loading',
+    ...(runtime[slot.id]?.status==='error' && runtime[slot.id]?.loadIssue && {loadIssue:runtime[slot.id]!.loadIssue}),
     position: [...slot.position],
     active: roleActive(slot.recast, timeline.time, timeline.duration),
     windows: roleWindows(slot.recast, timeline.duration),
@@ -70,6 +85,9 @@ export function castSnapshot() {
 // Resolve every input before installing a new performance. A failed or outdated
 // request cannot leave half a cast, lose the previous prop, or start playback.
 let pending: AbortController | undefined
+// Installed stage identity, separate from its actor/motion names. Replaying even
+// the same entry creates a new frame which cannot satisfy an older ready().
+let installedPerformanceRevision = 0
 export async function stagePerformance(options: PlayOptions, build: (signal: AbortSignal) => Promise<CastStage>) {
   options.signal?.throwIfAborted()
   pending?.abort()
@@ -100,19 +118,28 @@ export async function stagePerformance(options: PlayOptions, build: (signal: Abo
     if (pending === controller) pending = undefined
   }
   const { slots, duration, chain = false } = stage
-  if (!slots.length || slots.length > 4 || new Set(slots.map(s => s.id)).size !== slots.length ||
+  if (!slots.length || slots.length > (slots[0].recast?.scene.startsWith('scene/') ? 8 : 4) ||
+    new Set(slots.map(s => s.id)).size !== slots.length ||
     new Set(slots.map(s => s.recast?.role)).size !== slots.length ||
     !Number.isFinite(duration) || duration < 0) throw Error('invalid_recast_stage')
-  for (const key of Object.keys({ ...options.actors, ...(headSwapEnabled ? options.heads : undefined) }))
+  for (const key of Object.keys({ ...options.actors, ...options.heads }))
     if (!slots.some(s => s.recast?.role === key)) throw Error('unknown_recast_role:' + key)
+  const previousScene=store.getState().slots[0]?.recast?.scene
+  if (store.getState().slots.length && previousScene !== slots[0].recast?.scene && useMixer.getState().custom)
+    useMixer.setState({custom:undefined})
+  ++installedPerformanceRevision
+  const original = slots.map(slot => slot.recast
+    ? { ...slot, recast: { ...slot.recast, initialWeapon:slot.weapon.source, ...(duration > 0 && {loadingDuration:duration}) } } : slot)
   store.setState(s => ({
-    slots: slots.map(slot => slot.recast && duration > 0
-      ? { ...slot, recast: { ...slot.recast, loadingDuration: duration } } : slot),
+    slots: original.map(slot => {
+      const parts = slot.recast && options.equipment?.[slot.recast.role]
+      return parts ? { ...slot, ...parts, rig: { ...slot.rig, ...parts.rig } } : slot
+    }),
     activeId: slots[0].id, props: stage.props ?? [], selectedProp: null, runtime: {},
     camera: { preset: stage.preset ?? (slots.length === 1 ? 'front' : 'group'), revision: s.camera.revision + 1 },
     timeline: { ...s.timeline, time: 0, duration, playing: options.playing ?? true, loop: options.loop ?? true,
       trimStart: 0, trimEnd: 1, chainStartEnd: chain, seekRevision: s.timeline.seekRevision + 1 },
-    joint: { comboId: null, chain, members: slots.map(slot => ({
+    joint: { original, comboId: stage.comboId ?? null, chain, members: slots.map(slot => ({
       slotId: slot.id, modelId: slot.motion, x: slot.position[0], z: slot.position[2],
       degrees: slot.rotation[1], flip: slot.scale[0] < 0, start: slot.clip, end: slot.endClip ?? '',
     })) },
@@ -210,6 +237,7 @@ export function setHead(role: Role, donor?: string) {
 
 export function waitForCast(signal = AbortSignal.timeout(90_000)) {
   const initial = store.getState().slots
+  const revision = installedPerformanceRevision
   return new Promise<ReturnType<typeof castSnapshot>>((resolve, reject) => {
     let stopFrame: (() => void) | undefined
     const cancel = () => finish(signal.reason ?? Error('recast_aborted'))
@@ -224,14 +252,24 @@ export function waitForCast(signal = AbortSignal.timeout(90_000)) {
     function check() {
       const { slots, props, runtime } = store.getState()
       if (signal.aborted) return cancel()
-      if (initial.length !== slots.length || slots.some((s, i) => s.id !== initial[i].id ||
+      if (revision !== installedPerformanceRevision || initial.length !== slots.length || slots.some((s, i) => s.id !== initial[i].id ||
+        s.clipSelectionRevision !== initial[i].clipSelectionRevision || s.recast?.scene !== initial[i].recast?.scene ||
+        s.weapon.source !== initial[i].weapon.source || s.weapon.donor !== initial[i].weapon.donor ||
+        s.halo.source !== initial[i].halo.source || s.halo.donor !== initial[i].halo.donor ||
         s.actor !== initial[i].actor || s.headActor !== initial[i].headActor || s.motion !== initial[i].motion || s.externalClips !== initial[i].externalClips))
         return finish(Error('recast_superseded'))
-      if (slots.some(s => runtime[s.id]?.status === 'error') || props.some(p => p.status === 'error'))
-        return finish(Error('recast_load_failed'))
+      const failed=slots.find(s=>runtime[s.id]?.status==='error')
+      if (failed || props.some(p => p.status === 'error')) {
+        const cause=failed ? {slot:failed.id,scene:failed.recast?.scene,role:failed.recast?.role,actor:failed.actor,clip:failed.clip,...runtime[failed.id]?.loadIssue} : {step:'prop'}
+        return finish(Object.assign(Error('recast_load_failed'),{cause}))
+      }
       if (slots.some(s => runtime[s.id]?.headStatus === 'error'))
         return finish(Error('recast_head_unavailable'))
-      if (slots.every(s => runtime[s.id]?.status === 'ready' && runtime[s.id]?.headStatus !== 'loading' &&
+      if (slots.some(s => s.weapon.source === 'donorC' && (!s.weapon.donor || runtime[s.id]?.donorError)))
+        return finish(Error('recast_weapon_unavailable'))
+      if (slots.some(s => s.halo.source === 'donorC' && (!s.halo.donor || runtime[s.id]?.haloDonorError)))
+        return finish(Error('recast_halo_unavailable'))
+      if (slots.every(s => donorsReady(s, runtime[s.id]) && runtime[s.id]?.status === 'ready' && runtime[s.id]?.headStatus !== 'loading' &&
         (!s.headActor || runtime[s.id]?.headStatus === 'ready')) && props.every(p => p.status === 'ready')) {
         if (typeof window === 'undefined') return finish()
         stopFrame ??= onRecastDraw(() => finish())

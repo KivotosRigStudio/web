@@ -1,3 +1,4 @@
+import { directActorId } from './recastActorSources'
 import { jpAssets } from './jpAssets'
 import { jpStudent, jpStudents, type JpStudent } from '../engine/jpRoster'
 import hashes from '../data/jpExActorHashes.json' with { type: 'json' }
@@ -35,6 +36,14 @@ export function jpActorURL(name: string, sourceId?: string) {
   return url
 }
 
+// An explicit original student ID may name a different underlying asset even
+// when the default library card shares its display name (e.g. Armed Hoshino).
+export function qualifiedJpActorURL(key: string) {
+  if (!root || !key.startsWith('jp-actor:')) return
+  const id = directActorId(key), student = id ? jpStudent(id) : undefined
+  return student ? jpActorURL(student.studio, student.id) : undefined
+}
+
 // These exact costumes have upright, neutral bind rigs in the model library.
 const neutralCastModels = new Set(['Akane (School Uniform)', 'Reisa (Magical)', 'Utaha (Cheerleader)'])
 export function jpCastActorURL(name: string, motionStudent: string, libraryURL?: string) {
@@ -52,13 +61,15 @@ export function withJpActors(models: CatalogModel[]) {
     if (!url) continue
     known.add(normalize(source.studio))
     const student = source.studio.replace(/ \(.+\)$/, '')
-    const skin = source.studio.slice(student.length + 2, -1)
+    const skin = source.studio.slice(student.length + 2, -1).replaceAll(') (', ' / ')
+    const zh = source.zh === source.ja && /[ァ-ヿ]/.test(source.zh) ? source.en + ' · ' + source.ja : source.zh
     const key = student as StudentName
     const model: CatalogModel = {
       id: source.studio, label: source.studio, skin, file: source.id + '.glb',
       student, school: studentSchools[key] ?? models.find((m) => m.student === student)?.school ?? 'other',
-      names: studentNames[key] ?? localized(source.zh, source.ja, source.en, source.en),
-      tags: [skin || 'Default'], url, hasProps: false, search: '',
+      names: studentNames[key] ?? localized(zh, source.ja, source.en, source.en),
+      aliases: [source.zh, source.ja, source.en].join(' '),
+      tags: skin ? skin.split(' / ') : ['Default'], url, hasProps: false, search: '',
     }
     model.search = modelSearch(model)
     result.push(model)

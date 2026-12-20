@@ -1,4 +1,7 @@
 import type { SceneManager } from './SceneManager'
+import type { StoryAudio } from './RecastTrack'
+import type { SoundTrack } from './NativeSoundPlayer'
+import { musicGain, nativeMixCues, type MixCue } from './NativeStageSound'
 import {
   clipTiming,
   cropRect,
@@ -24,9 +27,13 @@ export interface CaptureInput {
   theme: 'light' | 'dark'
   viewport: Viewport
   springs: boolean
+  audio?: StoryAudio
+  nativeSound?: SoundTrack
+  extraAudio?: MixCue[]
+  stillTime?: number
 }
-type CaptureScene = Pick<SceneManager, 'canvas' | 'beginCapture' | 'sampleDeterministic' | 'resetCapturePose'> &
-  Partial<Pick<SceneManager, 'sampleDeterministicAsync' | 'resetCapturePoseAsync'>>
+export type CaptureScene = Pick<SceneManager, 'canvas' | 'beginCapture' | 'sampleDeterministic' | 'resetCapturePose'> &
+  Partial<Pick<SceneManager, 'sampleDeterministicAsync' | 'resetCapturePoseAsync' | 'capturePixels'>>
 function workerChannel(worker: Worker, signal: AbortSignal) {
   let resolve: ((reply: WorkerReply) => void) | undefined
   let reject: ((error: Error) => void) | undefined
@@ -73,6 +80,97 @@ function canvasPng(canvas: HTMLCanvasElement) {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('exportFailed'))), 'image/png'),
   )
 }
+export async function muxStoryAudio(video: Blob, story: StoryAudio | undefined, start: number, duration: number,
+  speed: number, signal: AbortSignal, native?:SoundTrack, extra?:MixCue[]) {
+  signal.throwIfAborted()
+  const { Input, BlobSource, MP4, WEBM, Output, BufferTarget, Mp4OutputFormat, WebMOutputFormat,
+    EncodedVideoPacketSource, EncodedPacketSink, AudioBufferSource, canEncodeAudio } = await import('mediabunny')
+  const mp4 = video.type === 'video/mp4'
+  const cues=nativeMixCues(native,start,duration,speed)
+  if(extra)cues.push(...extra)
+  for(const part of story?.parts??[]){
+    const from=Math.max(start,part.at),until=Math.min(start+duration*speed,part.at+part.span)
+    if(from>=until||part.speed<=0)continue
+    cues.push({url:story!.url,at:(from-start)/speed,until:(until-start)/speed,
+      offset:part.offset+(from-part.at)*part.speed,rate:speed*part.speed,gain:story?.gain??1})
+  }
+  // No covered source audio means a genuinely silent video (no spurious track).
+  if(!cues.length)return video
+  const context=new OfflineAudioContext(2,Math.max(1,Math.round(duration*48000)),48000)
+  const buffers=new Map<string,AudioBuffer>(),sources:AudioBufferSourceNode[]=[]
+  const disconnect=()=>{for(const src of sources){try{src.stop()}catch{/* not yet scheduled */}src.disconnect()}}
+  signal.addEventListener('abort',disconnect,{once:true})
+  let mix:AudioBuffer
+  try {
+    for(const cue of cues){
+      signal.throwIfAborted()
+      let buffer=buffers.get(cue.url)
+      if(!buffer){
+        const response=await fetch(cue.url,{signal})
+        if(!response.ok)throw Error('recast_http_'+response.status)
+        buffer=await interruptible(context.decodeAudioData(await response.arrayBuffer()),signal)
+        buffers.set(cue.url,buffer)
+      }
+      if(cue.offset>=buffer.duration)continue
+      const src=context.createBufferSource(),gain=context.createGain()
+      src.buffer=buffer;src.playbackRate.value=cue.rate;gain.gain.value=cue.gain
+      if(cue.envelope){
+        gain.gain.setValueAtTime(cue.gain,cue.at)
+        for(const [at,level] of cue.envelope)gain.gain.linearRampToValueAtTime(level,at)
+      }
+      if(cue.fade!==undefined){
+        gain.gain.setValueAtTime(cue.gain*musicGain(cue.offset,cue.fade),cue.at)
+        const end=cue.offset+(cue.until-cue.at)*cue.rate
+        for(const age of [.314,cue.fade,cue.fade+.314,end]){
+          if(age>cue.offset&&age<=end)
+            gain.gain.linearRampToValueAtTime(cue.gain*musicGain(age,cue.fade),cue.at+(age-cue.offset)/cue.rate)
+        }
+      }
+      src.connect(gain).connect(context.destination);sources.push(src)
+      src.start(cue.at,cue.offset);src.stop(cue.until)
+    }
+    if(!sources.length)return video
+    mix=await interruptible(context.startRendering(),signal)
+  } finally {signal.removeEventListener('abort',disconnect);disconnect();buffers.clear()}
+  signal.throwIfAborted()
+  const input = new Input({ formats: [mp4 ? MP4 : WEBM], source: new BlobSource(video) })
+  const target = new BufferTarget()
+  const output = new Output({ format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(), target })
+  try {
+    const track = await input.getPrimaryVideoTrack()
+    const codec = await track?.getCodec()
+    if (!track || !codec) throw Error('exportFailed')
+    const picture = new EncodedVideoPacketSource(codec)
+    output.addVideoTrack(picture, { decoderConfig: await track.getDecoderConfig() ?? undefined,
+      canBeTransparent: await track.canBeTransparent() })
+    const codecAudio=mp4 && await canEncodeAudio('aac',{sampleRate:48000,numberOfChannels:2})?'aac':'opus'
+    // Warm the AAC encoder before t=0. An AAC stream beginning mid-transient
+    // otherwise loses the first overlap window on Windows; the pre-roll has
+    // negative timestamps and must not shift the video or its first real sample.
+    const prime=codecAudio==='aac'?context.createBuffer(2,2048,48000):undefined
+    const audio=new AudioBufferSource({codec:codecAudio,bitrate:160000},
+      {startTimestamp:prime?-prime.duration:0})
+    output.addAudioTrack(audio)
+    await output.start()
+    // Copy compressed frames and WebM alpha packets without a second video encode.
+    const copy = async () => {
+      for await (const packet of new EncodedPacketSink(track).packets()) {
+        signal.throwIfAborted()
+        await picture.add(packet)
+      }
+      picture.close()
+    }
+    const writeAudio=async()=>{if(prime)await audio.add(prime);signal.throwIfAborted();await audio.add(mix);audio.close()}
+    await Promise.all([copy(),writeAudio()])
+    await output.finalize()
+    if (!target.buffer) throw Error('exportFailed')
+    return new Blob([target.buffer], { type: video.type })
+  } finally {
+    if (output.state === 'started') await output.cancel()
+    input.dispose()
+  }
+}
+
 export async function exportClip(
   scene: CaptureScene,
   format: ExportFormat,
@@ -104,12 +202,7 @@ export async function exportClip(
   ctx.imageSmoothingQuality = 'high'
   const background = settings.background === 'stage' ? stage.background : settings.background
   const transparent = background === 'transparent'
-  const sx = canvas.width / viewport.width,
-    sy = canvas.height / viewport.height
   ctx.imageSmoothingEnabled = !native
-  // Snap native captures to texel boundaries so fractional CSS crop coordinates cannot blur edges.
-  const sourceX = native ? Math.max(0, Math.min(canvas.width - width, Math.round(crop.x * sx))) : crop.x * sx
-  const sourceY = native ? Math.max(0, Math.min(canvas.height - height, Math.round(crop.y * sy))) : crop.y * sy
   // Reproduce CSS radial-gradient(ellipse farthest-corner at 50% 42%) in
   // viewport coordinates, then crop it with exactly the same transform as WebGL.
   if (background === 'studio') {
@@ -146,8 +239,8 @@ export async function exportClip(
       canvas,
       sourceX,
       sourceY,
-      native ? width : crop.width * sx,
-      native ? height : crop.height * sy,
+      (native || compact) ? width : crop.width * sx,
+      (native || compact) ? height : crop.height * sy,
       0,
       0,
       width,
@@ -158,7 +251,14 @@ export async function exportClip(
     scene.sampleDeterministicAsync
       ? interruptible(scene.sampleDeterministicAsync(time, dt), signal)
       : scene.sampleDeterministic(time, dt)
-  const restore = scene.beginCapture(background)
+  const ratio = settings.resolution !== 'original' && settings.resolution >= 1280 ? Math.max(width / crop.width, height / crop.height) : 0
+  const restore = scene.beginCapture(background, ratio, {rect:crop,width,height})
+  const compact = scene.capturePixels
+  const sx = canvas.width / viewport.width,
+    sy = canvas.height / viewport.height
+  // Snap native captures to texel boundaries so fractional CSS crop coordinates cannot blur edges.
+  const sourceX = compact ? compact.left : native ? Math.max(0, Math.min(canvas.width - width, Math.round(crop.x * sx))) : crop.x * sx
+  const sourceY = compact ? compact.top : native ? Math.max(0, Math.min(canvas.height - height, Math.round(crop.y * sy))) : crop.y * sy
   // A replacement export can acquire the same scene before the aborted promise settles.
   let released = false
   const release = () => {
@@ -170,6 +270,14 @@ export async function exportClip(
   let channel: ReturnType<typeof workerChannel> | undefined
   let video: Awaited<ReturnType<typeof createWebmWriter | typeof createMp4Writer>> | undefined
   try {
+    if (format === 'still') {
+      const time=input.stillTime??start
+      await sample(time,0)
+      signal.throwIfAborted()
+      draw()
+      const blob=await interruptible(canvasPng(output),signal)
+      return {blob,width,height,frames:1,format,fps}
+    }
     if (format === 'gif' || format === 'png') {
       const worker =
         format === 'gif'
@@ -236,7 +344,11 @@ export async function exportClip(
     signal.throwIfAborted()
     progress({ phase: 'encoding', current: frames, total: frames, percent: (100 * frames) / (frames + 1) })
     let blob: Blob
-    if (video) blob = await interruptible(video.finish(frames, duration), signal)
+    if (video) {
+      blob = await interruptible(video.finish(frames, duration), signal)
+      if (settings.audio!==false && (input.audio || input.nativeSound || input.extraAudio?.length))
+        blob = await interruptible(muxStoryAudio(blob, input.audio, start, duration, timeline.speed, signal, input.nativeSound, input.extraAudio), signal)
+    }
     else {
       const result = await channel!.send({ type: 'finish' })
       if (result.type !== 'done') throw Error('exportFailed')

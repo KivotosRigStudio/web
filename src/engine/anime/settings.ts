@@ -19,7 +19,7 @@ export function allowsAnime(slots: readonly Slot[], jointId?: string | null) {
     !jointId &&
     slots.every(
       (s) =>
-        !s.recast &&
+        (!s.recast || (!!s.recast.nativeClip && !s.recast.storySource)) &&
         !s.jpEx &&
         !s.jpStartup &&
         !s.exCamera &&

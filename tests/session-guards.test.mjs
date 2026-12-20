@@ -105,6 +105,13 @@ for (const [kind, flag, reason] of [['halo', 'haloDonorError', 'haloFailed'], ['
     assert.ok(exportReady(store.getState()))
     const borrowed = { ...s.slots[0][kind], source: 'donorC', donor: 'missing' }
     s.updateSlot(1, { [kind]: borrowed })
+    assert.equal(exportReady(store.getState()), false)
+    const key = kind === 'halo' ? 'loadedHalo' : 'loadedWeapon'
+    s.updateRuntime(1, { [key]: borrowed.donor })
+    assert.equal(exportReady(store.getState()), true)
+    s.updateSlot(1, { [kind]: { ...borrowed, donor: 'other' } })
+    assert.equal(exportReady(store.getState()), false)
+    s.updateSlot(1, { [kind]: borrowed })
     s.updateRuntime(1, { [flag]: true })
     assert.equal(exportDonorError(store.getState()), reason)
     assert.equal(exportReady(store.getState()), false)

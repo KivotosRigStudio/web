@@ -3,15 +3,24 @@ import { jpAssets } from '../services/jpAssets'
 import { PerspectiveCamera, Quaternion, Vector3, type Object3D } from 'three'
 import cuts from '../data/exCameraCuts.json' with { type: 'json' }
 import type { Rect } from './exportSpec'
+import { ExDirectorCamera, type DirectorCameraData } from './ExDirectorCamera'
+import { readExData } from './ExPerformance'
 
 export { exShot, firstExShot } from './ExSequence'
 import type { Shot } from './ExSequence'
 
 const loaded = new Map<Shot, Float32Array>()
 const pending = new Map<Shot, Promise<void>>()
+const directors = new WeakMap<Shot, ExDirectorCamera>()
+
+export async function loadDirectorCamera(shot: Shot, signal: AbortSignal) {
+  if (directors.has(shot)) return
+  const data = await readExData<DirectorCameraData>('camera', shot.id, signal)
+  directors.set(shot, new ExDirectorCamera(data))
+}
 
 export function isExShotLoaded(shot: Shot) {
-  return loaded.has(shot)
+  return directors.has(shot) || loaded.has(shot)
 }
 
 export function loadExShot(shot: Shot): Promise<void> {
@@ -82,8 +91,17 @@ export class ExCamera {
   private groupRotation = new Quaternion()
   sample(shot: Shot, time: number, group: Object3D, crop: Rect, width: number, height: number,
     track?: { values: Float32Array; cuts: ReadonlySet<number> }) {
+    if (!crop.width || !crop.height) return
+    const director = !track && directors.get(shot)
+    if (director) {
+      const camera = director.sample(this.camera, time)
+      group.localToWorld(camera.position)
+      camera.quaternion.premultiply(group.getWorldQuaternion(this.groupRotation))
+      camera.setViewOffset(crop.width, crop.height, -crop.x, -crop.y, width, height)
+      return camera
+    }
     const values = track?.values ?? loaded.get(shot)
-    if (!values || !crop.width || !crop.height) return
+    if (!values) return
     const stride = shot.stride ?? 8
     const last = values.length / stride - 1
     const rawFrame = Math.min(last, Math.max(0, time * shot.fps))

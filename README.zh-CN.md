@@ -6,169 +6,83 @@
 
 [English](README.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-在浏览器里让《蔚蓝档案》的一位学生演另一位的动作，调好镜头，导出透明动图。
+给《蔚蓝档案》的学生换动作、换搭档、换部件，在浏览器里拍一段自己的演出。
 
-**[打开工作台](https://kivotosrigstudio.github.io/web/)**　·　[直接进入配役](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[反馈问题](https://github.com/KivotosRigStudio/web/issues)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
 
-[![网页版工作台的角色预览、动作面板与时间轴](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
+[![爱理借用爱露的 EX，眼睛使用日奈的贴图，嘴型使用爱露的贴图](public/guide/zh/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
+
+[直接打开 EX 第 1.2 秒](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)　·　[进入三维演出《控制室》](https://kivotosrigstudio.github.io/web/#timeline/1302429)
 
 </div>
 
-## 做第一张循环动图
+## 让爱理在爱露的 EX 里出镜
 
-1. **选人和动作。** 角色 A 决定谁出镜，动作 B 决定借用谁的动作。可以先选一位平时不弹琴的学生，再借用乐队爱理的键盘演奏动作。
-2. **暂停比较。** 按空格暂停，保持 B 不变，只切换 A，观察同一个姿势。想用第三位学生的光环，在调整面板里选择借用 C。
-3. **检查构图。** 左键拖动旋转，右键拖动平移，滚轮缩放。拖动时间轴，看看手、道具和光环有没有超出画面。
-4. **导出。** 打开导出面板，裁成 3 秒，选正方形画幅和透明背景。短循环选 GIF，逐帧后期选 PNG 序列，视频可选 WebM 或 MP4。
+1. 打开 **角色**，点 **出演角色 A**，搜索「爱理」，选默认服装。点 **动作来源 B**，选「爱露」。两次使用同一个选择器，只有选中的目标会改变。
+2. 进入 **EX 演出**，选 **沿用选角**，打开爱露的 EX。也可以点上面的示例直达 1.2 秒。想对照原版时选 **原阵容**。
+3. 在右侧 **调整 → 面部与表情** 开启表情同步。将眼睛和嘴型都设为 **借用 C**，关闭「眼睛和嘴型共用角色」。眼睛选日奈，嘴型选爱露。
+4. 选择 **原始镜头**，打开场景和特效。在 **衔接战斗** 中选技能，拖动进度条跨过特写和战斗的交界，两段可以一起裁剪。
 
-按 `?` 打开图解，按 `/` 搜索，按 `←` 或 `→` 逐帧查看。
+按 `?` 或点顶栏的书本打开 16 页图解。点图片上的蓝色编号或步骤标题可放大，点「查看全图」返回。
 
-## 还可以试试
+![统一筛选的图解，点击页签切换场景，点击蓝色编号放大控件](docs/media/showcase-guide-zh.webp)
 
-- **EX 演出** · 选好动作 B，在 EX 面板用当前演员播放特写。接上对应的战斗动作后，可以在同一条时间轴上裁剪两段演出。
-- **配役和联合结算** · [打开配役](https://kivotosrigstudio.github.io/web/?library=recast)，替换剧情角色或开关布景。载入多人胜利动作后，可以保留站位，逐个更换演员。
-- **咖啡厅** · 选一件互动家具，给每个位置分配角色。也可以把本地 GLB 或 ZIP 家具包拖进视口。
+## 一套筛选，换演员也能换部件
 
-<details>
-<summary>展开查看换人、联合结算和透明 GIF 实例</summary>
+| 想做什么 | 从哪里操作 |
+| --- | --- |
+| 比较同一个姿势 | 选好动作 B，按空格暂停，只换 A。B 和时间位置都会保留。点 A → B 可改用 A 自己的动作。 |
+| 找某件衣服或带 EX 的角色 | 按 `/` 搜名字、服装或 ID。点「筛选」，组合学院、服装、角色类型和资源能力，点「查看结果」。可用最近和收藏找回常用搭配。 |
+| 只浏览别人的动作 | 打开「动作」，指定正在浏览的角色，按常用、战斗、日常等类别找片段。点片段才开始换动作。 |
+| 只借第三人的光环 | 点对应席位的光环，选未花，锁上这一行，再点随机组合。身体、头部、武器也可分开选。武器和光环可隐藏或微调。 |
+| 调整姿势与画面 | 「调整」里可改分区混合、根骨、物理、镜像、骨骼映射与挂点。「舞台」里检查着色、描边、光照、阴影和网格。 |
+| 预览提起动作 | 选编队提起，按住角色拖动，松手放下。从空白处拖动可转动视角。 |
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-halo-swap.png" alt="阿露演绎乐队爱理电子琴并借用未花星空光环" /><br />
-      <sub><strong>跨角色乐器 + 借用 C 换光环</strong> · 阿露 ← 乐队爱理 <code>NonWeapon_Keyboard</code> + 未花星空光环</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-guide-zh.webp" alt="内置 13 步截图演示与矢量箭头使用说明弹窗" /><br />
-      <sub><strong>内置图解使用说明（<code>?</code>）</strong> · 点步骤标题可放大对应区域。第 3 至 6 页演示剧情选角、镜头切换、双人结算和同台组合。</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-duo-victory.png" alt="礼服日奈与礼服亚子双人合体胜利与 1:1 透明取景框" /><br />
-      <sub><strong>双人合体结算 + 自动 1:1 原始精度取景框</strong> · 礼服日奈 &amp; 礼服亚子 · 透明贴纸导出</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-dark-ja.png" alt="Studio 深色模式、柔光着色与日语界面" /><br />
-      <sub><strong>Studio 深色 + 二次元柔光 + 四语界面</strong> · 简体中文 / 日本語 / 한국어 / English 秒级切换</sub>
-    </td>
-  </tr>
-</table>
+## 从双人结算到三维演出
 
-<div align="center">
-  <img src="docs/media/demo-duo-transparent.gif" alt="实际导出的阿露与睦月双人胜利透明 GIF" width="320" /><br />
-  <sub><strong>网页实机导出的透明背景 GIF</strong> · 阿露 &amp; 睦月双人胜利结算（25% 精细日系描边、光环无黑框、零杂边）</sub>
-</div>
+- **同台 → 多人结算与联合**。打开礼服日奈与礼服亚子的组合，依次点第 1、2 席的身体选人。顶栏可互换演员，动作和站位留在原席。用加减号管理独立槽位。
+- **同台 → 自由编排**。添加 1 至 4 段动作。同一镜头或同组结算可以保留原站位。本地联合文件从「本地导入」按组合指定 `.joint.br` 或 `.glb`。
+- **咖啡厅**。勾选「只看多人家具」，选新年美食套装桌。主角选爱露，搭档 1 选茜，点播放互动。把自备 GLB、ZIP 家具包或整组文件拖到导入区。
+- **家具与道具 → 武器与道具**。选来源模型，读取模型网格，选网格组和左手骨骼，点「仅挂载道具 / 武器」。想连姿势一起换时选「载入动作 B 与道具」。
+- **三维演出**。在《控制室》完整段暂停到第 2 秒，选右侧星野的席位，在身体一行选择爱理。日奈留在第 2 席。用原始镜头回看，切自由镜头检查背面。支持精调的分镜可以在工作室继续编辑。
 
-</details>
+![控制室双人分镜、原始镜头与席位选择](public/guide/zh/story.webp)
 
-## 本地运行
+## 保存透明动图或带声音的视频
 
-在线使用需要支持 WebGL 2 的浏览器。模型按需加载，首次预览需要联网。本地开发建议使用 Node.js 22.13 及以上版本和 npm。
+1. 左键拖动旋转、右键拖动平移、滚轮缩放。按空格暂停，按 `←` / `→` 逐帧移动。横屏手机可收起两侧面板，从屏幕边缘重新打开。
+2. 打开 **导出**。三维演出使用右侧 **图片与视频导出**。先定画幅和取景框，再选原始精度、预设或自定义分辨率。做头像可以选 1∶1。
+3. 透明动图试用 **480 px、15 帧、透明、裁成 3 秒**。检查起止时间，在高级选项里调 GIF 调色板和质量，生成后保存。单张用 PNG，逐帧素材用 PNG ZIP。
+4. 做视频时到 **音乐** 试听并点「用作当前配乐」，调整配乐、语音和音效，导出时勾选包含音频。按浏览器编码支持选择 MP4 或 WebM。MP4 的透明区域会填充底色，GIF 不带声音。
+
+![透明背景、0 至 3 秒的裁剪和五种导出入口](public/guide/zh/export.webp)
+
+## 在本机打开工作室
+
+在线版需要支持 WebGL 2 的浏览器。模型、音乐和场景按需加载，首次打开大型演出需要等待。用 Node.js 25 与 npm 可按线上配置构建并预览。
 
 ```sh
 git clone https://github.com/KivotosRigStudio/web.git
 cd web
 npm ci
-npm run dev
+npm run build:published
+npm run preview -- --mode published --base=/kivotos-rig-studio/
 ```
 
-打开 Vite 输出的地址。运行 `npm test` 执行测试，运行 `npm run build` 构建生产版本。依赖外部素材的用例可能跳过。
+打开终端显示的本机地址。`npm test` 运行公开测试。`npm run build -- --mode published --base=/web/` 构建 GitHub Pages 版本。两站共用 [发布配置](vite.config.ts) 中指定的数据版本。已有项目配套本地素材目录时，可用 `npm run build:local` 和 `npm run preview:local` 读取它们，`npm run test:local` 检查本地素材。仅下载源码不会附带完整游戏素材。
 
-[EX](docs/jp-ex-development.md) · [Café](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [Furniture packs](tools/README-furniture-extract.md)
+[GitHub Pages](.github/workflows/pages.yml) · [Space](https://huggingface.co/spaces/8Cx4SQBvJJYvLt/kivotos-studio) · [运行数据](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-data) · [源码镜像](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-source)
 
-<details>
-<summary>开发资料与静态部署</summary>
+[EX](docs/jp-ex-development.md) · [Cafe](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [pack.json](tools/README-furniture-extract.md) · [Proxy](deploy/cloudflare-worker.js)
 
-## 🧠 系统架构
+## 反馈、参考与许可
 
-```mermaid
-flowchart LR
-    subgraph Sources["零存储实时数据源"]
-        WIKI["bluearchive.wiki API<br/>Module:ModelViewer/data.json"]
-        CDN["jsDelivr CDN<br/>289 个学生 GLB"]
-        JOINT["SD_archive Releases<br/>16 套合体胜利 .joint.br"]
-        FURN["本地拖放 / 远端<br/>咖啡厅互动家具包"]
-    end
+[反馈问题](https://github.com/KivotosRigStudio/web/issues) 时请写明浏览器、演员 A、动作 B、片段和出错秒数。导出问题请附格式、尺寸和帧率。欢迎提交 [PR](https://github.com/KivotosRigStudio/web/pulls)，请勿附带个人信息或游戏资源包。
 
-    subgraph Engine["Three.js 多槽位双骨架引擎 (1–4 槽)"]
-        CACHE["IndexedDB LRU 缓存<br/>+ GLB 自动拆解器"]
-        DRIVER["驱动骨架 B<br/>原生 CUBICSPLINE 播放器<br/>+ 场景道具 / 载具"]
-        SOLVER["世界空间重定向引擎<br/>Rest-Pose 增量 · 部位混合<br/>眼眉增量 · 嘴型降级"]
-        ACTOR["表现骨架 A<br/>身体 + 光环 + 嘴型<br/>+ Verlet 弹簧物理"]
-        PROPS["PropManager + 3D Gizmo<br/>A/B/C 武器与光环互换<br/>互动家具同步"]
-    end
+[bluearchive.wiki](https://bluearchive.wiki/wiki/Models) · [BlueArchiveModels](https://github.com/lihaohong6/BlueArchiveModels) · [MirahezeDevScripts](https://github.com/lihaohong6/MirahezeDevScripts) · [SD_archive](https://github.com/dxsworks/SD_archive)
 
-    subgraph Export["原生画质渲染与确定性导出"]
-        LOOK["原版无光 / 柔光<br/>25% 平滑法线描边"]
-        WORKER["Web Worker (gifenc / fflate)<br/>原始精度透明 GIF<br/>PNG 序列 ZIP · WebM · MP4"]
-    end
+[Three.js](https://threejs.org/) · [React](https://react.dev/) · [Zustand](https://zustand-demo.pmnd.rs/) · [gifenc](https://github.com/mattdesl/gifenc) · [fflate](https://github.com/101arrowz/fflate) · [Mediabunny](https://mediabunny.dev/) · [Lucide](https://lucide.dev/)
 
-    WIKI --> CDN --> CACHE
-    JOINT --> CACHE
-    FURN --> CACHE
-    CACHE --> DRIVER --> SOLVER --> ACTOR
-    DRIVER --> PROPS
-    ACTOR --> LOOK --> WORKER
-    PROPS --> LOOK
-```
+本项目为非官方、非商业同人作品，与 NEXON Games 及 Yostar 无关联。《蔚蓝档案》角色、模型、动画、美术与音频的权利归各自权利人所有。MIT 许可适用于项目代码。
 
-## 🪑 咖啡厅互动家具包接入
-
-Wiki 模型内自带的 **217 套道具/乐器/载具** 开箱即用；若需导入从游戏 AssetBundle 解包提取的独立咖啡厅互动家具（例如使用 [`ZM-Kimu/Blue-Archive-Asset-Downloader`](https://github.com/ZM-Kimu/Blue-Archive-Asset-Downloader) 或 AssetStudio），可直接将家具 `.glb`、多文件或 `.zip` 互动包拖入 3D 视口或 **道具 → 导入本地家具包 / 借用道具**。
-
-详细 `pack.json` 格式规范请参考 **[tools/README-furniture-extract.md](tools/README-furniture-extract.md)**。
-
----
-
-## GitHub Pages
-
-[打开网页版](https://kivotosrigstudio.github.io/web/)。推送到 main 后，[部署工作流](.github/workflows/pages.yml)会自动构建并发布静态站。自行部署时请按[资源配置说明](docs/jp-ex-development.md)填写 EX、剧情和咖啡厅所需的五个公开目录。
-
-若联合胜利动作无法直接加载，可在 **联合 → 离线文件 / 代理** 中拖入本地 `.joint.br` 文件，或配置[可选代理](deploy/cloudflare-worker.js)。
-
----
-
-<details>
-<summary><strong>📁 项目结构</strong></summary>
-
-```text
-kivotos-rig-studio/
-├── .github/workflows/
-│   └── verify-studio.yml            # 构建与测试工作台
-├── deploy/
-│   └── cloudflare-worker.js        # 纯静态部署可选的 .joint.br 跨域代理模板
-├── docs/media/                     # README 实机截图与透明 GIF 演示
-├── public/                         # 光环图标、角色头像图集、Brotli 许可
-├── src/
-│   ├── components/                 # TopBar、LeftDrawer、RightInspector、AdjustInspector、TimelineDock、CropOverlay、ExportModal
-│   ├── data/                       # Wiki 离线兜底目录、217 道具索引、16 套合体编队
-│   ├── engine/                     # 场景管理、GLB 拆解、25% 平滑描边、双骨架重定向、弹簧物理、道具管理、GIF 导出
-│   ├── i18n/                       # 中/日/韩/英全量界面词典 + 145 学生、学院与服装变体多语名
-│   ├── services/                   # Wiki 实时拉取、IndexedDB 缓存、合体包加载、家具包解析
-│   ├── store/                      # Zustand 多槽位状态管理与导出会话
-│   └── workers/                    # Web Worker 异步 gifenc 编码与 fflate PNG 打包
-├── tools/
-│   └── README-furniture-extract.md # 咖啡厅互动家具包制作与解包说明
-└── vite.config.ts                  # Vite + Tailwind v4 + BASE_PATH + /api/joint/* Brotli 解压代理
-```
-
-</details>
-
-</details>
-
-## 参与开发
-
-欢迎[提交 Issue](https://github.com/KivotosRigStudio/web/issues/new) 或 [PR](https://github.com/KivotosRigStudio/web/pulls)。请附上浏览器、设备、角色 A、动作 B、动作名及出错时间点。导出问题还请写明格式、画幅和帧率。PR 请说明验证方法。请勿上传游戏资源包或含个人信息的日志。
-
-## 🙏 致谢与免责声明
-
-- **3D 模型源与渲染参考：** [`bluearchive.wiki`](https://bluearchive.wiki/wiki/Models)、[`lihaohong6/BlueArchiveModels`](https://github.com/lihaohong6/BlueArchiveModels)、[`lihaohong6/MirahezeDevScripts`](https://github.com/lihaohong6/MirahezeDevScripts)
-- **合体胜利编队与动作调研参考：** [`dxsworks/SD_archive`](https://github.com/dxsworks/SD_archive)
-- **核心开源依赖：** [Three.js](https://threejs.org/)、[React](https://react.dev/)、[Zustand](https://zustand-demo.pmnd.rs/)、[gifenc](https://github.com/mattdesl/gifenc)、[fflate](https://github.com/101arrowz/fflate)、[Lucide](https://lucide.dev/)
-
-> **免责声明：** 本项目为非官方、非商业性质的同人技术工具，与 NEXON Games 及 Yostar 没有任何关联。《蔚蓝档案》相关角色、3D 模型与动作版权均归原权利方所有；本代码仓库不包含任何受版权保护的游戏模型二进制文件。
-
-## 📄 开源协议
-
-基于 [MIT License](LICENSE) 开源。
+[MIT License](LICENSE)

@@ -26,13 +26,14 @@ registerHooks({
     return nextResolve(specifier, context)
   },
   load(url, context, nextLoad) {
+    if (url.endsWith('.css')) return { format: 'module', shortCircuit: true, source: '' }
     if (!url.endsWith('.tsx')) return nextLoad(url, context)
     // Node handles .ts itself. For JSX use the project's existing build compiler.
     const ts = require('typescript')
     const source = readFileSync(new URL(url), 'utf8').replaceAll(
       'import.meta.env.BASE_URL',
       "'/kivotos-rig-studio/'",
-    )
+    ).replaceAll('import.meta.env.LOCAL_PLAYER', 'false')
     const { outputText } = ts.transpileModule(source, {
       fileName: fileURLToPath(url),
       compilerOptions: {

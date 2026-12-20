@@ -1,7 +1,7 @@
 import { Crosshair, RotateCcw, ScanFace, Search, X } from 'lucide-react'
 import { AxisSliders, ModelSelect } from './InteractionControls'
 import { WeaponControls, HaloControls, SceneOutliner } from './PropInspector'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   bodyParts,
   canonicalBoneName,
@@ -15,8 +15,9 @@ import {
 import { useActiveSlot, useStudioStore, useText, type Slot, type SlotRuntime } from '../store/useStudioStore'
 import { activeClipName } from '../store/activeClip'
 import { exShot } from '../engine/ExSequence'
+const StudioCast = lazy(() => import('./recast/CastPicker').then(m=>({default:m.StudioCast})))
 import { filterCharacters, modelLabel } from '../services/wikiCatalog'
-import { IconButton, Portrait, SelectBox, Toggle } from './shared'
+import { IconButton, Portrait, SelectBox, Toggle, useModelLabel } from './shared'
 
 const sources: PartSource[] = ['motionB', 'actorA', 'rest']
 const sourceLabels = { motionB: 'motion', actorA: 'actor', rest: 'restLock' } as const
@@ -63,50 +64,74 @@ function FaceDonorPicker({ value, onChange }: { value: string; onChange: (id: st
 function FaceTextureControls({ slot, runtime }: { slot: Slot; runtime?: SlotRuntime }) {
   const t = useText()
   const update = useStudioStore(s => s.setSlotRig)
+  const label = useModelLabel()
   const phase = useStudioStore(activeClipName)
   const shot = exShot(slot, runtime?.clips.find(clip => clip.name === slot.clip)?.duration)
   if (!shot || phase !== slot.clip || shot.id !== slot.exCamera) {
     return <p className="mixer-hint">{t('faceCutinOnly')}</p>
   }
-  const { eyeSource, mouthSource, faceDonor } = slot.rig
+  const { eyeSource, mouthSource, faceDonor, mouthDonor } = slot.rig
   const available = runtime?.status === 'ready' ? runtime.faceTextures : undefined
   const receivesFace = available?.actor?.receive
-  const usesC = eyeSource === 'donorC' || mouthSource === 'donorC'
+  const failed = [
+    available?.eyeFailed && t('eyeTextureSource')+' · '+label(faceDonor),
+    available?.mouthFailed && t('mouthTextureSource')+' · '+label(mouthDonor??faceDonor),
+  ].filter(Boolean).join(' / ')
+  const eyes = eyeSource === 'donorC', mouth = mouthSource === 'donorC'
+  const shared = mouthDonor === undefined
+  const usesC = eyes || mouth
+  const names = import.meta.env.LOCAL_PLAYER ? { ...faceSources, donorC: 'donor' as const } : faceSources
   const unavailable = receivesFace === false ||
     (eyeSource === 'motionB' && available?.motion?.eyes === false) ||
     (mouthSource === 'motionB' && available?.motion?.mouth === false) ||
     (eyeSource === 'donorC' && available?.donor?.eyes === false) ||
-    (mouthSource === 'donorC' && available?.donor?.mouth === false)
+    (mouth && available?.mouthDonor?.mouth === false)
   const motionLabel = (supported?: boolean) => t('motion') + (supported === false ? ' · ' + t('faceTextureMissing') : '')
   return (
     <>
       <label className="select-row" data-source={eyeSource}>
         {t('eyeTextureSource')}
-        <SelectBox value={eyeSource} displayLabel={t(faceSources[eyeSource])} disabled={receivesFace === false}
+        <SelectBox value={eyeSource} displayLabel={t(names[eyeSource])} disabled={receivesFace === false}
           onChange={e => update(slot.id, { eyeSource: e.target.value as FaceTextureSource })}>
           <option value="actorA">{t('actor')}</option>
           <option value="motionB" disabled={available?.motion?.eyes === false}>{motionLabel(available?.motion?.eyes)}</option>
-          <option value="donorC">{t('faceMotionC')}</option>
+          <option value="donorC">{t(names.donorC)}</option>
         </SelectBox>
       </label>
       <label className="select-row" data-source={mouthSource}>
         {t('mouthTextureSource')}
-        <SelectBox value={mouthSource} displayLabel={t(faceSources[mouthSource])} disabled={receivesFace === false}
+        <SelectBox value={mouthSource} displayLabel={t(names[mouthSource])} disabled={receivesFace === false}
           onChange={e => update(slot.id, { mouthSource: e.target.value as Slot['rig']['mouthSource'] })}>
           <option value="auto">{t('faceAuto')}</option>
           <option value="actorA">{t('actor')}</option>
           <option value="motionB" disabled={available?.motion?.mouth === false}>{motionLabel(available?.motion?.mouth)}</option>
-          <option value="donorC">{t('faceMotionC')}</option>
+          <option value="donorC">{t(names.donorC)}</option>
         </SelectBox>
       </label>
       {usesC && (
         <>
-          <FaceDonorPicker key={slot.id} value={faceDonor} onChange={value => update(slot.id, { faceDonor: value })} />
+          {import.meta.env.LOCAL_PLAYER ? <div className="face-donor">
+            {eyes && mouth && <Toggle label={t('sharedFace')} checked={shared}
+              onChange={()=>update(slot.id,{mouthDonor:shared ? faceDonor : undefined})}/>}
+            {(eyes || shared) && <>
+              <div className="field-label">{t(eyes && mouth && shared ? 'faceBorrow' : eyes ? 'eyeModel' : 'mouthModel')}</div>
+              <ModelSelect target={eyes?'face-eye':'face-mouth'} value={faceDonor}
+                label={t(eyes && mouth && shared ? 'faceBorrow' : eyes ? 'eyeModel' : 'mouthModel')}
+                onChange={value=>update(slot.id,{faceDonor:value})}/>
+            </>}
+            {mouth && !shared && <>
+              <div className="field-label">{t('mouthModel')}</div>
+              <ModelSelect target="face-mouth" value={mouthDonor} label={t('mouthModel')}
+                onChange={value=>update(slot.id,{mouthDonor:value})}/>
+            </>}
+          </div> : <FaceDonorPicker key={slot.id} value={faceDonor} onChange={value => update(slot.id, { faceDonor: value })} />}
           {available?.donorStatus === 'loading' && <small role="status">{t('loading')}</small>}
-          {available?.donorStatus === 'error' && <small role="alert">{t('faceModelFailed')}</small>}
+          {available?.donorStatus === 'error' && <small role="alert">
+            {failed ? t('slot')+' '+slot.id+' · '+failed+' · '+t('faceFallback')+' '+label(slot.headActor??slot.actor) : t('faceModelFailed')}
+          </small>}
         </>
       )}
-      {unavailable && <p className="mixer-hint" role="status">{t('motionFaceUnavailable')}</p>}
+      {unavailable && <p className="mixer-hint" role="status">{t(receivesFace===false?'faceNotSupported':'motionFaceUnavailable')}</p>}
     </>
   )
 }
@@ -150,8 +175,14 @@ export function AdjustInspector() {
     ? rig.secondaryClip
     : (actorClips[0]?.name ?? '')
   const autoMappingLabel = t('autoMapping') + ' · ' + (auto(selected) ?? '—')
+  const [castOpen,setCastOpen]=useState(false)
   return (
     <div className="inspector-scroll adjust-inspector">
+      {import.meta.env.LOCAL_PLAYER && (!slot.recast || ui.left !== 'recast' || !ui.leftOpen) &&
+        <details className="control-section cast-section" onToggle={e=>setCastOpen(e.currentTarget.open)}>
+          <summary>{t('castEditor')}</summary>
+          {castOpen&&<Suspense fallback={<small>{t('castLoading')}</small>}><StudioCast/></Suspense>}
+        </details>}
       <section className="control-section face-controls">
         <h3><ScanFace />{t('faceControls')}</h3>
         <Toggle
@@ -159,7 +190,7 @@ export function AdjustInspector() {
           checked={rig.expressionSync}
           onChange={() => set({ expressionSync: !rig.expressionSync })}
         />
-        {slot.jpEx && <FaceTextureControls slot={slot} runtime={runtime} />}
+        {slot.jpEx ? <FaceTextureControls slot={slot} runtime={runtime} /> : import.meta.env.LOCAL_PLAYER && <p className="mixer-hint">{t('useFaceInEx')}</p>}
       </section>
       <WeaponControls />
       <HaloControls />

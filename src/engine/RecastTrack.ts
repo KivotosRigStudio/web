@@ -50,10 +50,33 @@ export function storyTime(clip: StoryClip | undefined, time: number) {
   return result
 }
 
+export interface StoryAudio {
+  url: string
+  gain?: number
+  parts: StoryClip['parts']
+}
+
+// Invert the same cuts as storyTime, with silence instead of a held frame in gaps.
+export function storyAudioParts(clip: StoryClip | undefined, duration: number): StoryAudio['parts'] {
+  if (!clip) return [{ at: 0, span: duration, offset: 0, speed: 1 }]
+  const edges = [...new Set(clip.parts.flatMap(p => [p.offset, p.offset + p.span * p.speed]))].sort((a,b) => a-b)
+  const parts = []
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const at = edges[i]
+    const source = clip.parts.find(p => p.offset <= at && at < p.offset + p.span * p.speed)
+    if (source) parts.push({ at, span: edges[i+1] - at,
+      offset: source.at + (at - source.offset) / source.speed, speed: 1 / source.speed })
+  }
+  return parts
+}
+
 export interface RecastTrack {
   scene: string
   role: string
   originalActor?: string
+  initialWeapon?: 'motionB' | 'actorA' | 'hidden' | 'donorC'
+  exParticles?: boolean
+  exScene?: boolean
   ownedProp?: string
   /** Keep a requested time even if a prop finishes before any actor. */
   loadingDuration?: number
@@ -62,15 +85,17 @@ export interface RecastTrack {
   nativeClip?: { index: number; name: string; duration: number; story?: string }
   camera?: RecastCamera
   background?: BackgroundData
+  audio?: StoryAudio
   storyClip?: StoryClip
   orbitFrom?: RecastCamera
   /** Keep the association when both the set and the camera are off. */
-  storySource?: { scene: string; alternate: boolean }
+  storySource?: { scene: string; alternate: boolean; hasBackground: boolean }
   worldSpace?: boolean
   hideProps?: boolean
   parts?: readonly RecastPart[]
   windows?: readonly (readonly [number, number])[]
   exCopyOf?: number
+  exSeat?: import('./ExPerformance').ExSeat
   surface?: string
   castScale?: KeyframeTrack
   separateCopies?: boolean

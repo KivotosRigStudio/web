@@ -232,7 +232,7 @@ export interface FaceTextureSupport {
   eyes: boolean
   mouth: boolean
 }
-const borrowedScleraShader = `
+export const borrowedScleraShader = `
 uniform sampler2D exActorEyes;
 uniform bool exBorrowedEyes;
 uniform bool exLiftBorrowedSclera;
@@ -376,7 +376,7 @@ export class ExCharacterMaterials {
   setMouthTile(tile: number | null, cueSource?: ExCharacterMaterials, eyes?: ExCharacterMaterials, mouth?: ExCharacterMaterials) {
     const index = Math.abs(tile ?? 0)
     const column = index % 100, row = Math.floor(index / 100)
-    const flipped = tile !== null && tile < 0
+    const flipped = tile !== null && (tile < 0 || Object.is(tile, -0))
     const containsTile = (atlas: MouthAtlas) => column < atlas.columns && row < atlas.rows && (!atlas.tiles || atlas.tiles.has(index))
     const cueAtlas = tile === null ? undefined
       : cueSource?.findFaceAtlas(atlas => hasMouthTexture(atlas) && containsTile(atlas))
@@ -513,6 +513,7 @@ export class ExCharacterMaterials {
     const actorIris = { value: [new Vector4(), new Vector4()] as EyeRegions }
     const donorIris = { value: [new Vector4(), new Vector4()] as EyeRegions }
     if (eyeSampler) {
+      uniforms.exEyeUnityUV = { value: nativeDiffuse }
       uniforms.exActorEyes = { value: eyeSampler.value }
       uniforms.exBorrowedEyes = borrowed
       uniforms.exLiftBorrowedSclera = liftSclera

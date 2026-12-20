@@ -22,13 +22,16 @@ export async function fetchWikiData() {
   )
   if (usesStudioMirror) data.base = studioDataURL('studio-models/')
   if (typeof data?.base !== 'string' || !Array.isArray(data.characters)) throw new Error('invalid_catalog')
+  // A configured local HTTP mirror may serve its own model directory. Remote/upstream catalogs still require HTTPS.
+  const mirror = usesStudioMirror ? new URL(data.base) : undefined
   const seen = new Set()
   for (const { name, models } of data.characters) {
     if (typeof name !== 'string' || !name || !Array.isArray(models)) throw new Error('invalid_character')
     for (const { id, label, file, skin } of models) {
       if (![id, label, file, skin].every(v => typeof v === 'string') || !id || !file || seen.has(id))
         throw new Error('invalid_model')
-      if (new URL(file, data.base).protocol !== 'https:') throw new Error('invalid_url')
+      const asset = new URL(file, data.base)
+      if (asset.protocol !== 'https:' && !(asset.protocol === 'http:' && mirror && asset.origin === mirror.origin && asset.pathname.startsWith(mirror.pathname))) throw new Error('invalid_url')
       seen.add(id)
     }
   }

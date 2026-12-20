@@ -5,7 +5,7 @@ import { exportDonorError, exportReady, startExport } from '../store/exportSessi
 import { exShot } from '../engine/ExSequence'
 import { SelectBox, Toggle } from './shared'
 import { useOutputSpec } from './CropOverlay'
-import { exportFps } from '../engine/exportSpec'
+import { exportFps, type ExportSettings, type ExportFormat } from '../engine/exportSpec'
 import { canEncodeMp4 } from '../engine/mp4'
 import { canEncodeVp8, webmMime } from '../engine/webm'
 
@@ -36,8 +36,7 @@ function Choices<T extends string | number>({
   )
 }
 export function ExportInspector() {
-  const t = useText(),
-    { settings, width, height, frames, start, end, duration, clipDuration, speed } = useOutputSpec()
+  const spec = useOutputSpec()
   const set = useStudioStore((s) => s.setExport)
   const transparentStage = useStudioStore((s) => s.stage.background === 'transparent')
   const ready = useStudioStore(exportReady)
@@ -48,6 +47,23 @@ export function ExportInspector() {
     const clip = s.runtime[slot.id]?.clips.find((item) => item.name === slot.clip)
     return exShot(slot, clip?.duration)?.id === slot.exCamera
   })
+  return <ExportControls spec={spec} set={set} ready={ready} donorError={donorError}
+    lockedCamera={lockedCamera} transparentStage={transparentStage} capture={startExport}
+    trim={patch => useStudioStore.getState().setTimeline(patch)}/>
+}
+
+export function ExportControls({ spec, set, ready, donorError, lockedCamera, transparentStage, capture, trim }: {
+  spec: ReturnType<typeof useOutputSpec>
+  set: (patch: Partial<ExportSettings>) => void
+  ready: boolean
+  donorError?: ReturnType<typeof exportDonorError>
+  lockedCamera?: boolean
+  transparentStage: boolean
+  capture: (format: ExportFormat) => Promise<void>
+  trim: (bounds: {trimStart?: number; trimEnd?: number}) => void
+}) {
+  const t = useText()
+  const { settings, width, height, frames, start, end, duration, clipDuration, speed } = spec
   // Ignore rounding noise when converting the normalized trim range back to seconds.
   const canTrim = duration > 3 + 1e-6
   const recorder = !!webmMime()
@@ -91,17 +107,32 @@ export function ExportInspector() {
             </button>
           ))}
         </div>
-        <button className="frame-button" disabled={lockedCamera} onClick={() => useStudioStore.getState().setCamera('fitCrop')}>
+        {lockedCamera !== undefined && <button className="frame-button" disabled={lockedCamera} onClick={() => useStudioStore.getState().setCamera('fitCrop')}>
           <Focus size={14} />
           {t(lockedCamera ? 'exFrameLocked' : 'fitCrop')}
-        </button>
+        </button>}
         <Choices
           label={t('resolution')}
-          values={['original', 256, 480, 720] as const}
+          values={['original', 256, 480, 720, 1280, 1920, 3840] as const}
           value={settings.resolution}
           select={(resolution) => set({ resolution })}
-          name={(resolution) => (resolution === 'original' ? t('originalResolution') : String(resolution))}
+          name={resolution => resolution === 'original' ? t('originalResolution') :
+            settings.aspect==='16:9' ? ({1280:'720p',1920:'1080p',3840:'4K'} as Record<number,string>)[resolution]??resolution+' px' : String(resolution)}
         />
+        <details className="export-custom">
+          <summary>{t('customSize')}</summary>
+          <form key={width+'x'+height} onSubmit={event=>{
+            event.preventDefault()
+            const data = new FormData(event.currentTarget)
+            const w = Number(data.get('width')), h = Number(data.get('height'))
+            set({resolution:Math.max(w,h), aspect:w===h?'1:1':w*9===h*16?'16:9':w*3===h*4?'4:3':`${w}:${h}`})
+          }}>
+            <input name="width" type="number" min={1} max={8192} required defaultValue={width} aria-label={t('outputWidth')}/>
+            ×
+            <input name="height" type="number" min={1} max={8192} required defaultValue={height} aria-label={t('outputHeight')}/>
+            <button type="submit">{t('applySize')}</button>
+          </form>
+        </details>
         <Choices
           label={t('fps')}
           values={[15, 24, 30, 60]}
@@ -177,6 +208,8 @@ export function ExportInspector() {
         />
       </details>
       <section className="control-section export-trim">
+        <Toggle label={t('includeFx')} checked={settings.effects!==false} onChange={()=>set({effects:settings.effects===false})}/>
+        <Toggle label={t('includeAudio')} checked={settings.audio!==false} onChange={()=>set({audio:settings.audio===false})}/>
         <h3>
           <Scissors />
           {t('clipTrim')}{' '}
@@ -184,25 +217,32 @@ export function ExportInspector() {
             {canTrim && (
               <button
                 onClick={() =>
-                  useStudioStore.getState().setTimeline({ trimEnd: (start + 3 * speed) / clipDuration })
+                  trim({ trimEnd: (start + 3 * speed) / clipDuration })
                 }
               >
                 {t('trim3s')}
               </button>
             )}
-            <button onClick={() => useStudioStore.getState().setTimeline({ trimStart: 0, trimEnd: 1 })}>
+            <button onClick={() => trim({ trimStart: 0, trimEnd: 1 })}>
               {t('resetTrim')}
             </button>
           </span>
         </h3>
         {canTrim && <p className="trim-tip">{t('trim3sTip')}</p>}
-        <div>
-          <span>
-            {t('trimIn')} → {t('trimOut')}
-          </span>
-          <code>
-            {start.toFixed(2)} → {end.toFixed(2)} s
-          </code>
+        <div className="trim-times">
+          {(['trimStart','trimEnd'] as const).map((key,i)=>{
+            const value=i?end:start
+            return <label key={key}>{t(i?'end':'start')}
+              <input type="number" aria-label={t(i?'endSeconds':'startSeconds')} min={0} max={clipDuration}
+                step=".001" disabled={!clipDuration} key={value} defaultValue={Number(value.toFixed(3))}
+                onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
+                onBlur={e=>{
+                  const at=e.target.valueAsNumber
+                  e.target.value=String(Number(value.toFixed(3)))
+                  if(Number.isFinite(at) && at>=0 && at<=clipDuration && (i ? at>start : at<end))
+                    trim({[key]:at/clipDuration})
+                }}/> s</label>
+          })}
         </div>
         <div>
           <span>
@@ -214,24 +254,27 @@ export function ExportInspector() {
         </div>
       </section>
       <div className="export-actions">
-        <button className="primary" disabled={!ready} onClick={() => void startExport('gif')}>
+        <div className="main-export">
+          <button disabled={!ready} onClick={()=>void capture('still')}><Images size={15}/>{t('savePng')}</button>
+          <button className="primary" disabled={!ready || !mp4} title={t(mp4 ? 'exportMp4' : 'mp4Unavailable')} onClick={() => void capture('mp4')}>
+            <Film size={15}/>{t('saveMp4')}
+          </button>
+        </div>
+        <div>
+        <button disabled={!ready} onClick={() => void capture('gif')}>
           <Download size={16} />
-          {t('exportGif')}
+          GIF
           {gifFps !== settings.fps && ` · ${gifFps} FPS`}
         </button>
-        <div>
-          <button disabled={!ready} title={t('exportPng')} onClick={() => void startExport('png')}>
+          <button disabled={!ready} title={t('exportPng')} onClick={() => void capture('png')}>
             <Images size={14} /> PNG ZIP
           </button>
           <button
             disabled={!ready || !webm}
             title={t(webm ? 'exportWebm' : 'webmUnavailable')}
-            onClick={() => void startExport('webm')}
+            onClick={() => void capture('webm')}
           >
             <Film size={14} /> WebM
-          </button>
-          <button disabled={!ready || !mp4} title={t(mp4 ? 'exportMp4' : 'mp4Unavailable')} onClick={() => void startExport('mp4')}>
-            <Film size={14} /> MP4
           </button>
         </div>
         {!ready && (

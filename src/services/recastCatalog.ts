@@ -1,3 +1,6 @@
+import { fetchPublishedAsset, runtimeBase } from './webRuntime'
+import extraClips from '../data/publishedRecastFiles.json' with { type: 'json' }
+import { tagMotionFile } from '../engine/MotionBranch'
 import { backgroundFile, readBackground } from './recastBackground'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { RecastCamera, RecastPart } from '../engine/RecastTrack'
@@ -22,6 +25,11 @@ export interface RecastAction {
   candidate?: boolean
   mapping?: 'gesture'
 }
+export function missingTwinsActor(id: string, actor?: string) {
+  return !actor && (id === 'npc/twinsturret-highlander-mg-op-cutin' ||
+    id === 'npc/twinsturret-highlander-mg-phasechange-cutin')
+}
+
 export interface PartSpec {
   action: string
   at: number
@@ -44,6 +52,7 @@ export interface RecastScene {
   roles: RoleSpec[]
   camera?: { file: string; original?: string; fps: number; cuts: number[] }
   background?: string
+  audio?: string
   suggested?: boolean
   supplemental?: boolean
 }
@@ -75,15 +84,20 @@ export function parseRecastCatalog(data: unknown): RecastCatalog {
       (a.mouth !== undefined && (!Array.isArray(a.mouth) ||
         a.mouth.some(c => !Array.isArray(c) || !Number.isFinite(c[0]) || (c[1] !== null && !Number.isInteger(c[1]))))))
       throw Error('invalid_recast_action')
+    // Older published catalogs inferred the actor from the scene prefix.
+    if (a.name === 'NP0186_Appear_Cutin_hina' && a.rig === 'hina_original') a.actor = 'Hina'
+    if (a.name === 'CH0263_Senario01_OP_EN0186' && a.rig === 'np0186') a.actor = 'NPC HoshinoPast'
     actions.add(a.id)
   }
   for (const scene of raw.scenes) {
     if (!scene || !key(scene.id) || scenes.has(scene.id) || actions.has(scene.id) ||
       !kinds.includes(scene.kind) || typeof scene.name !== 'string' || !positive(scene.duration) ||
       (scene.supplemental !== undefined && (scene.kind !== 'story' || typeof scene.supplemental !== 'boolean')) ||
-      !Array.isArray(scene.roles) || scene.roles.length < 1 || scene.roles.length > 4)
+      !Array.isArray(scene.roles) || scene.roles.length < 1 || scene.roles.length > (scene.kind === 'story' ? 8 : 4))
       throw Error('invalid_recast_scene')
     scenes.add(scene.id)
+    if (scene.audio !== undefined && (scene.kind !== 'story' || typeof scene.audio !== 'string' ||
+      !/^[a-f0-9]{2}\/[a-f0-9]{24}\.(wav|ogg|mp3)$/.test(scene.audio))) throw Error('invalid_recast_audio')
     const keys = new Set<string>()
     for (const role of scene.roles) {
       if (!role || !key(role.key) || keys.has(role.key) ||
@@ -119,9 +133,17 @@ export function parseRecastCatalog(data: unknown): RecastCatalog {
 const root = () => new URL(import.meta.env?.VITE_RECAST_ASSET_BASE ||
   (import.meta.env?.BASE_URL ?? '/') + 'jp-recast/', document.baseURI)
 
+const additional = new Set(extraClips)
+export const recastAssetURL = (path: string) =>
+  new URL(path, runtimeBase && additional.has(path) ? runtimeBase + 'jp-recast/' : root())
+
 async function read(path: string, signal?: AbortSignal) {
   const limit = AbortSignal.timeout(60_000)
-  const response = await fetch(new URL(path, root()), { signal: signal ? AbortSignal.any([limit, signal]) : limit })
+  const url = recastAssetURL(path)
+  const requestSignal = signal ? AbortSignal.any([limit, signal]) : limit
+  const response = runtimeBase && !path.endsWith('.json')
+    ? await fetchPublishedAsset(url.href, requestSignal)
+    : await fetch(url, { signal: requestSignal })
   if (!response.ok) throw Error('recast_http_' + response.status)
   return response
 }
@@ -167,7 +189,7 @@ export function loadNativeCatalog() {
     .catch(e => { native = undefined; throw e })
 }
 
-export async function readRecastMotion(action: RecastAction, signal: AbortSignal) {
+export async function readRecastMotion(action: RecastAction, signal: AbortSignal, keepRoot = false) {
   if (!safeFile(action.file)) throw Error('invalid_recast_path')
   const bytes = await (await read(action.file, signal)).arrayBuffer()
   signal.throwIfAborted()
@@ -189,7 +211,8 @@ export async function readRecastMotion(action: RecastAction, signal: AbortSignal
     !clip.tracks.every(track => track.times.every(Number.isFinite) && track.values.every(Number.isFinite)))
     throw Error('invalid_recast_clip')
   signal.throwIfAborted()
-  return { clip, file: new File([buffer], action.name + '.glb') }
+  return { clip, file: tagMotionFile(new File([buffer], action.name + '.glb'), action.rig),
+    root: keepRoot ? parsed.scene : undefined }
 }
 
 export function readRecastBackground(scene: RecastScene, signal: AbortSignal) {

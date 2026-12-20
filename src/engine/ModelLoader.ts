@@ -1,3 +1,12 @@
+import { locateMotionBranch, motionBranchMembers } from './MotionBranch'
+import { sourceBoneKey } from './RigBinding'
+import { originalRotationLinks, type RotationLink } from './RecastNativeRotations'
+import { bindFilePhysics, physicsFileKey, type ChainPhysics } from './AuthorPhysics'
+import { keyAt, releaseNativeMouth, type RendererTrack } from './NativeMotionEvents'
+import { releaseNativeRenderProperties } from './NativeRenderProperties'
+import { prepareNativeMaterialSwap, releaseNativeMaterialSwap } from './NativeMaterialSwap'
+import { prepareNativeRigidFx, releaseNativeRigidFx } from './NativeRigidFx'
+import { prepareNativeParticleFx, releaseNativeParticleFx } from './NativeParticleFx'
 import { withoutBorrowedCutinGear } from './BorrowedCutinGear'
 import { CameraFitBounds } from './CameraFitBounds'
 import { applyExShadowCasterBias } from './ExShadowCaster'
@@ -254,6 +263,9 @@ const defaultExFaces: Readonly<Record<string, readonly [string, ...string[]]>> =
 }
 
 export class StudioModel {
+  motionBranch?: Object3D
+  sourcePhysics?: ReadonlyMap<Object3D, ChainPhysics>
+  sourceRotations?: readonly RotationLink[]
   readonly bodyMeshes: Mesh[] = []
   readonly mouthMeshes: Mesh[] = []
   readonly haloNodes: Object3D[] = []
@@ -268,9 +280,40 @@ export class StudioModel {
   private readonly taggedParts = new Map<string, Set<Mesh>>()
   private readonly collapseMeshes = new Set<Mesh>()
   private readonly disabledParts = new Set<Mesh>()
+  private readonly headSwapExcluded = new Set<Mesh>()
   private weaponsCollapsed = false
   private readonly individuallyCollapsed = new Set<Mesh>()
   private readonly initiallyHidden = new Set<Mesh>()
+  /** Original JSON glTF node ordinal, not a runtime child index or an actor-A bone name. */
+  readonly nativeRenderers = new Map<number, { name: string; meshes: Mesh[] }>()
+  private eventVisible = new Map<Mesh, boolean>()
+  private readonly switchMorphs = new Set<Mesh>()
+  private readonly eventMorphUndo = new Map<Mesh, number>()
+  releaseNativeEventMorphs() {
+    for (const [mesh,v] of this.eventMorphUndo) mesh.morphTargetInfluences![0]=v
+    this.eventMorphUndo.clear()
+  }
+  syncNativeRenderEvents(tracks: readonly RendererTrack[] | undefined,time:number) {
+    if(!tracks?.length&&!this.eventVisible.size)return
+    const next=new Map<Mesh,boolean>()
+    for(const [id,name,keys] of tracks??[]) {
+      const target=this.nativeRenderers.get(id), e=keyAt(keys,time)
+      if(!e || target?.name!==name)continue
+      for(const mesh of target.meshes) {
+        const visible=!!e[1]
+        next.set(mesh,visible)
+        // Some exports use a generated collapse morph to represent this very
+        // renderer switch. Do not touch garment/face morphs or disabled UI layers.
+        if(visible && this.switchMorphs.has(mesh) && mesh.morphTargetInfluences![0]>=.95) {
+          this.eventMorphUndo.set(mesh,mesh.morphTargetInfluences![0])
+          mesh.morphTargetInfluences![0]=0
+        }
+      }
+    }
+    const old=this.eventVisible; this.eventVisible=next
+    for(const mesh of next.keys())this.updateVisibility(mesh)
+    for(const mesh of old.keys())if(!next.has(mesh))this.updateVisibility(mesh)
+  }
   private readonly clipVisibility = new Map<Mesh, boolean>()
   private visibilityClip?: AnimationClip
   private readonly exShadowOff = new Set<Mesh>()
@@ -283,6 +326,8 @@ export class StudioModel {
   private hasCutinFaceMaterial = false
   private borrowedCutin = false
   private borrowedGearHidden = false
+  private embeddedWeaponHidden = false
+  private weaponOnly = false
   private borrowedGearGeometries?: Map<SkinnedMesh, { original: BufferGeometry; filtered: BufferGeometry }>
   private readonly exGroupRest = new Map<Object3D, boolean>()
   private exSwitchFrame = -1
@@ -300,6 +345,7 @@ export class StudioModel {
   private exReady?: Promise<void>
   exFaceTextures?: FaceTextureSupport
   private exLighting = false
+  allowNativeShadowRestore() { return !this.exLighting }
   private mode: Shading = 'unlit'
   private storyLit = false
 
@@ -391,6 +437,7 @@ export class StudioModel {
         ((switchTagged && weights[0] >= 0.5) || collapsesToPoint(mesh.geometry))
       ) {
         this.collapseMeshes.add(mesh)
+        if(switchTagged && weights.length===1 && collapsesToPoint(mesh.geometry))this.switchMorphs.add(mesh)
         this.updateVisibility(mesh)
       }
       const group =
@@ -543,8 +590,8 @@ export class StudioModel {
   // The hidden Motion B skeleton still drives contacts with its authored props.
   switchVisible(mesh: Mesh) {
     return (
-      (this.exObjectSwitches.get(mesh) ?? (this.exRendererSwitches.has(mesh) ? mesh.userData.jpActiveSelf !== false : true)) &&
-      (this.exRendererSwitches.get(mesh) ?? this.clipVisibility.get(mesh) ??
+      (this.exObjectSwitches.get(mesh) ?? (this.exRendererSwitches.has(mesh) || this.eventVisible.has(mesh) ? mesh.userData.jpActiveSelf !== false : true)) &&
+      (this.exRendererSwitches.get(mesh) ?? this.eventVisible.get(mesh) ?? this.clipVisibility.get(mesh) ??
         (this.exObjectSwitches.has(mesh) ? mesh.userData.jpRendererEnabled !== false : !this.initiallyHidden.has(mesh))) &&
       !(this.borrowedCutin && this.ownCutinFaceLayers.has(mesh)) &&
       !(this.collapseMeshes.has(mesh) && mesh.morphTargetInfluences![0] >= 0.95)
@@ -553,7 +600,7 @@ export class StudioModel {
 
   private updateVisibility(mesh: Mesh) {
     mesh.visible =
-      !this.disabledParts.has(mesh) &&
+      !this.disabledParts.has(mesh) && !this.headSwapExcluded.has(mesh) &&
       !this.individuallyCollapsed.has(mesh) &&
       !(this.weaponsCollapsed && this.weaponMeshes.includes(mesh)) &&
       this.switchVisible(mesh)
@@ -575,6 +622,14 @@ export class StudioModel {
   materialNames(mesh: Mesh) {
     const materials = this.originals.get(mesh)
     return materials ? (Array.isArray(materials) ? materials : [materials]).map(m => m.name) : []
+  }
+
+  /** Independent of clip events, equipment controls and part overrides. */
+  setHeadSwapExcluded(mesh: Mesh, excluded: boolean) {
+    if (this.headSwapExcluded.has(mesh) === excluded) return
+    if (excluded) this.headSwapExcluded.add(mesh)
+    else this.headSwapExcluded.delete(mesh)
+    this.updateVisibility(mesh)
   }
 
   setPartEnabled(mesh: Mesh, enabled: boolean) {
@@ -726,26 +781,50 @@ export class StudioModel {
       return kind === 'object' && controlled && ancestry.has(controlled) ? [spans] : []
     })
   }
+  get gearMask() { return this.borrowedGearHidden ? 'all' : this.embeddedWeaponHidden ? 'weapon' : undefined }
+
   setBorrowedGearHidden(hidden: boolean) {
     if (this.borrowedGearHidden === hidden) return
     this.borrowedGearHidden = hidden
+    this.applyGearMask()
+  }
+
+  setEmbeddedWeaponHidden(hidden: boolean) {
+    if (this.embeddedWeaponHidden === hidden) return
+    this.embeddedWeaponHidden = hidden
+    if (!this.borrowedGearHidden) this.applyGearMask()
+  }
+
+  private applyGearMask() {
+    const hidden = this.gearMask
+    if (hidden && this.weaponOnly !== (hidden === 'weapon')) {
+      for (const [mesh, pair] of this.borrowedGearGeometries ?? []) {
+        this.setGearGeometry(mesh, pair.original)
+        pair.filtered.dispose()
+      }
+      this.borrowedGearGeometries = undefined
+      this.weaponOnly = hidden === 'weapon'
+    }
     if (!this.borrowedGearGeometries) {
       this.borrowedGearGeometries = new Map()
       for (const mesh of this.bodyMeshes) {
         if (!(mesh instanceof SkinnedMesh)) continue
-        const filtered = withoutBorrowedCutinGear(mesh, this.meshGroups.get(mesh) ?? mesh.name)
+        const filtered = withoutBorrowedCutinGear(mesh, this.meshGroups.get(mesh) ?? mesh.name, this.weaponOnly)
         if (filtered) this.borrowedGearGeometries.set(mesh, { original: mesh.geometry, filtered })
       }
     }
-    for (const [mesh, { original, filtered }] of this.borrowedGearGeometries) {
-      // Shader preparation can add UVs or tangents after the first cut-in frame.
-      const from = hidden ? original : filtered
-      const to = hidden ? filtered : original
-      for (const [name, attribute] of Object.entries(from.attributes)) to.setAttribute(name, attribute)
-      mesh.geometry = to
-      for (const child of mesh.children)
-        if (child instanceof Mesh && child.userData.isOutline && child.geometry === from) child.geometry = to
-    }
+    for (const [mesh, { original, filtered }] of this.borrowedGearGeometries)
+      this.setGearGeometry(mesh, hidden ? filtered : original)
+  }
+
+  private setGearGeometry(mesh: SkinnedMesh, to: BufferGeometry) {
+    const from = mesh.geometry
+    if (from === to) return
+    // Shader preparation can add UVs or tangents after the first cut-in frame.
+    for (const [name, attribute] of Object.entries(from.attributes)) to.setAttribute(name, attribute)
+    mesh.geometry = to
+    for (const child of mesh.children)
+      if (child instanceof Mesh && child.userData.isOutline && child.geometry === from) child.geometry = to
   }
   setExVisibility(shot: string | undefined, time: number, borrowedCutin = false) {
     if (this.borrowedCutin !== borrowedCutin) {
@@ -974,6 +1053,11 @@ export class StudioModel {
     }
   }
   dispose() {
+    releaseNativeMouth(this)
+    releaseNativeMaterialSwap(this)
+    releaseNativeRigidFx(this)
+    releaseNativeParticleFx(this)
+    releaseNativeRenderProperties(this)
     this.root.removeFromParent()
     for (const hull of this.nativeHulls.values()) hull.removeFromParent()
     this.skippedPass.dispose()
@@ -1062,7 +1146,7 @@ export class ModelLoader {
     signal?.throwIfAborted()
     const gltf = await new GLTFLoader().register(storyFaceMaps).parseAsync(
       buffer,
-      typeof source === 'string' ? new URL('.', source).href : '',
+      typeof source === 'string' ? new URL('.', new URL(source, globalThis.location?.href)).href : '',
     )
     const body = cafeBodyFor(source)
     if (body && gltf.scene.getObjectByName(body)) {
@@ -1107,10 +1191,30 @@ export class ModelLoader {
       const renderers = [...nodes].filter(([index]) => /^CH0326_(?:Body|Face0[12])$/.test(document.nodes[index].name))
       restoreMagicalReisaBindPose(gltf.scene, renderers.map(([, node]) => node))
     }
+    const motionBranch = locateMotionBranch(source, gltf.scene)
     const model = new StudioModel(gltf.scene, gltf.animations, this.maxAnisotropy, names, roots, nodes,
       jpRig, document.asset.extras?.haloFollower?.target,
       document.asset.extras?.prefab,
       !!document.asset.extras?.prefab || document.asset.generator === 'Kivotos Rig Studio story actor converter')
+    gltf.scene.traverse(node=>{
+      const i=gltf.parser.associations.get(node)?.nodes
+      if(i===undefined || document.nodes[i]?.mesh===undefined)return
+      const meshes=node instanceof Mesh?[node]:node.children.filter((c):c is Mesh=>c instanceof Mesh &&
+        !c.userData.isOutline && gltf.parser.associations.get(c)?.nodes===undefined)
+      if(meshes.length)model.nativeRenderers.set(i,{name:document.nodes[i].name,meshes})
+    })
+    model.motionBranch = motionBranch
+    const physicsKey = physicsFileKey(source)
+    if (physicsKey) {
+      model.sourcePhysics = await bindFilePhysics(physicsKey, document, gltf.parser.associations, gltf.scene)
+      model.sourceRotations = originalRotationLinks(physicsKey, document, gltf.parser.associations, gltf.scene)
+    }
+    try {
+      await prepareNativeMaterialSwap(model, source, signal)
+      await prepareNativeRigidFx(model, source, node=>gltf.parser.associations.get(node)?.nodes, signal)
+      await prepareNativeParticleFx(model, source, node=>gltf.parser.associations.get(node)?.nodes, signal)
+    }
+    catch (error) { model.dispose(); throw error }
     if (signal?.aborted) {
       model.dispose()
       signal.throwIfAborted()
@@ -1120,10 +1224,12 @@ export class ModelLoader {
 }
 
 export function rigBones(model: StudioModel) {
+  const selected = motionBranchMembers(model.root, model.motionBranch)
   const nodes: Object3D[] = []
   const ancestors = new Set<Object3D>()
   for (const node of model.rest.keys()) {
-    const key = canonicalBoneName(node.name)
+    if (selected && !selected.has(node)) continue
+    const key = sourceBoneKey(node)
     if (!(node instanceof Bone) && key !== 'bip001' && !weaponKey.test(key)) continue
     let parent = node.parent
     while (parent && parent !== model.root && !ancestors.has(parent)) {
@@ -1133,11 +1239,11 @@ export function rigBones(model: StudioModel) {
   }
   // The hip, HaloRoot and unweighted helpers are ordinary Object3Ds in these GLBs.
   function visit(node: Object3D, belowHip: boolean) {
-    if (!model.rest.has(node) || node instanceof Mesh) return
-    const within = belowHip || canonicalBoneName(node.name) === 'bip001'
+    if (!model.rest.has(node) || node instanceof Mesh || (selected && !selected.has(node))) return
+    const within = belowHip || sourceBoneKey(node) === 'bip001'
     if (
       node.name &&
-      (within || node instanceof Bone || ancestors.has(node) || weaponKey.test(canonicalBoneName(node.name)))
+      (within || node instanceof Bone || ancestors.has(node) || weaponKey.test(sourceBoneKey(node)))
     )
       nodes.push(node)
     for (const child of node.children) visit(child, within)

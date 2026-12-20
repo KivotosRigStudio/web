@@ -5,7 +5,7 @@ const equipmentBone = /^(?:bone_)?(?:magazine|buttstock|buttstack|shield|sheild|
 const trinityHandProps = /^(?:bone_)?(?:bag|phone)(?:_|\d|$)/
 
 /** Some prefabs pack handheld equipment and the uniform into one skinned primitive. */
-export function withoutBorrowedCutinGear(mesh: SkinnedMesh, group: string) {
+export function withoutBorrowedCutinGear(mesh: SkinnedMesh, group: string, weaponOnly = false) {
   const source = mesh.geometry
   const { skinIndex, skinWeight, position } = source.attributes
   if (!skinIndex || !skinWeight || !position) return
@@ -13,9 +13,10 @@ export function withoutBorrowedCutinGear(mesh: SkinnedMesh, group: string) {
   const isGearRoot = (name: string) => {
     const key = canonicalBoneName(name)
     return weaponKey.test(key) || /^(?:bip001_(?:prop|weapon)|bone_weapon)_?\d+$/.test(key) ||
-      equipmentBone.test(key) || (trinityFieldStudent && trinityHandProps.test(key))
+      (weaponOnly ? /^(?:bone_)?(?:magazine|buttstock|buttstack)(?:_|\d|$)/.test(key) :
+        equipmentBone.test(key) || (trinityFieldStudent && trinityHandProps.test(key)))
   }
-  const bikePrefab = /^(?:OL_)?Ladies(?:Boss)?_Biker_/i.test(group)
+  const bikePrefab = !weaponOnly && /^(?:OL_)?Ladies(?:Boss)?_Biker_/i.test(group)
   const isGear = mesh.skeleton.bones.map(bone => {
     let vehicleBranch = bikePrefab
     for (let node: Object3D | null = bone; node; node = node.parent) {

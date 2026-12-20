@@ -146,6 +146,11 @@ test('wikiCatalog: search, localization, filtering, live & offline fallback', as
 
   const hina = snapshotModels.find((m) => m.id === 'Hina')
   assert.equal(modelLabel(hina, 'zh'), '日奈')
+  for (const query of ['Hina', '日奈']) {
+    const results = filterCharacters(snapshotModels, query, 'all', 'all')
+    assert.equal(results[0].student, 'Hina')
+    assert.ok(results.some(m => m.student !== 'Hina'))
+  }
 
   const trinity = filterCharacters(snapshotModels, '', 'trinity', 'all')
   assert.ok(trinity.length > 20 && trinity.every((m) => m.school === 'trinity'))
@@ -270,9 +275,12 @@ test('local and remote joint clips bind to their member files before committing 
   for (const slot of useStudioStore.getState().slots) {
     assert.deepEqual(
       slot.externalClips.map((clip) => clip.name),
-      [start, end],
+      [start, end, 'Victory_Interaction_Ensemble'],
     )
     assert.equal(slot.externalClips[0].tracks.length, 1)
+    assert.equal(slot.externalClips[2].tracks.length, 1)
+    assert.equal(slot.clip, slot.externalClips[2].name)
+    assert.equal(slot.recast.parts[0].clip.duration, 8)
   }
   const invalid = new Map([[jointSlug(combo.members[0].model), new File([animatedGlb()], 'wrong.glb')]])
   await assert.rejects(loadJoint(combo, invalid), /missing_joint_clip/)

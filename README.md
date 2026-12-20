@@ -6,169 +6,83 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-Give one Blue Archive student another’s moves, frame the shot and export a transparent GIF in your browser.
+Cast a Blue Archive student in another student’s scene. Choose the camera, mix the audio and export a transparent loop or a video in your browser.
 
-**[Open studio](https://kivotosrigstudio.github.io/web/)**　·　[Try the casting desk](https://kivotosrigstudio.github.io/web/?library=recast)　·　[Android](https://github.com/KivotosRigStudio/android)　·　[Report a bug](https://github.com/KivotosRigStudio/web/issues)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
 
-[![Web studio with a character preview, motion controls and timeline](docs/media/hero-light.png)](https://kivotosrigstudio.github.io/web/)
+[![Airi performing Aru’s EX with Hina’s eyes and Aru’s mouth](public/guide/en/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
+
+[Open the EX at 1.2 seconds](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)　·　[Enter the Control room scene](https://kivotosrigstudio.github.io/web/#timeline/1302429)
 
 </div>
 
-## Make your first loop
+## Put Airi in Aru’s EX cut-in
 
-1. Pick **Actor A** to choose who appears on stage. Pick **Motion B** to borrow another student’s movements. Try a keyboard performance on a character who usually stands still.
-2. Press **Space** to pause. Switch A while keeping B fixed to compare poses. If you want a third student’s halo, choose **Donor C** in the adjustment panel.
-3. Drag to orbit, right-drag to pan and scroll to zoom. Scrub through the clip to check that hands, props and halos stay in frame.
-4. Open **Export**, trim to three seconds and choose a square crop with a transparent background. Use GIF for a short loop, a PNG sequence for editing, or WebM and MP4 for video.
+1. Open **Characters** and select **Actor A**. Search for Airi and choose her default outfit. Select **Motion source B** and pick Aru. The same picker now changes only the motion source.
+2. Open **EX**, choose **Keep cast** and select Aru’s cut-in. The example above opens at 1.2 seconds. Try **Original cast** to compare.
+3. Under **Adjust → Face and expressions**, enable expression sync. Choose C for both eyes and mouth. Turn off the shared donor and choose Hina for eyes and Aru for the mouth.
+4. Select **Original camera** and switch on the scene and effects. Pick a skill under **Battle transition**. Scrub across the cut-in and battle action to trim both on one timeline.
 
-Press `?` for the illustrated guide, `/` to search and `←` or `→` to step through frames.
+Press `?` or select the book in the top bar for the 16-page guide. Choose a blue number or a note title to zoom in. Use **Full view** to return.
 
-## More scenes to try
+![The illustrated guide showing the shared character filter and four zoom targets](docs/media/showcase-guide-en.webp)
 
-- **EX skills** · Choose Motion B and play the cut-in on your current actor. Link it to the matching battle action to trim both on one timeline.
-- **Casting** · [Open a story scene](https://kivotosrigstudio.github.io/web/?library=recast), change a role and toggle the background. For a group victory, replace one slot at a time to keep the formation.
-- **Café** · Choose a piece of furniture and assign its partners. You can also drag a local GLB or ZIP pack into the viewport.
+## One picker for performers and parts
 
-<details>
-<summary>See the studio in action</summary>
+| Goal | How to do it |
+| --- | --- |
+| Compare a pose | Choose B, pause with Space and change only A. The motion and playhead stay in place. A → B loads the actor’s own motions. |
+| Find an outfit or a cut-in | Press `/` to search by name, outfit or ID. Combine school, outfit, character type and available assets in Filters. Show results and star a favorite. |
+| Browse before switching | In Motions, browse another character and narrow the list by category. Select a clip when you are ready to change the motion. |
+| Borrow just a halo | Pick Mika under Halo for the active slot. Lock that row before randomizing. Body, head and weapon have their own selectors. You can also hide weapons and halos or adjust their fit. |
+| Fix a pose or change the look | Adjust controls body regions, root motion, physics, mirroring, bone mapping and attachments. Stage controls shading, outlines, lighting, shadows and the grid. |
+| Pick up a character | Select the formation pick-up motion. Drag the actor and release to put them down. Drag empty space to orbit. |
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-halo-swap.png" alt="Aru playing Airi (Band) keyboard while wearing Mika's starry galaxy halo via Donor C Halo Swap" /><br />
-      <sub><strong>Cross-Rig Instrument &amp; Donor C Halo Swap</strong> · Aru ← Airi (Band) <code>NonWeapon_Keyboard</code> + Mika Halo</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-guide-en.webp" alt="Built-in 13-step illustrated user guide with annotated vector arrows" /><br />
-      <sub><strong>Built-in Illustrated User Guide (<code>?</code>)</strong> · Select a step heading to zoom in. Pages 3–6 cover story casting, camera controls, group victories and lineups.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-duo-victory.png" alt="Hina (Dress) & Ako (Dress) Duo Victory in 1:1 transparent native viewfinder" /><br />
-      <sub><strong>Duo Joint Victory + Auto 1:1 Native Viewfinder</strong> · Hina (Dress) &amp; Ako (Dress) · Original Transparent</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/media/showcase-dark-ja.png" alt="Studio Dark theme in Japanese with Anime Soft-Lit shading" /><br />
-      <sub><strong>Studio Dark + Anime Soft-Lit + 4-Language UI</strong> · Seamless switch between EN / 中 / 日 / 한</sub>
-    </td>
-  </tr>
-</table>
+## Recast a group
 
-<div align="center">
-  <img src="docs/media/demo-duo-transparent.gif" alt="Exported transparent animated GIF of Aru & Mutsuki Duo Victory" width="320" /><br />
-  <sub><strong>Actual Deterministic Transparent GIF Output</strong> · Aru &amp; Mutsuki Duo Victory (delicate 25% outline, unlined glowing halos, zero matte fringe)</sub>
-</div>
+- **Lineup → Group victories**. Open Hina (Dress) and Ako (Dress). Choose Body for each slot in turn. Swap actors in the top bar to keep the positions and motions in their slots. Use plus and minus to manage regular slots.
+- **Lineup → Custom**. Add one to four clips. Clips from the same shot or victory group can keep their original placement. Use Import to assign local `.joint.br` or `.glb` files to a group.
+- **Cafe**. Filter for group furniture and select the New Year table. Choose Aru as the lead, Akane as partner 1 and play the interaction. Drop a GLB, a ZIP furniture pack or a group of files into the import area.
+- **Furniture & props → Weapons & props**. Read a donor model’s meshes, choose a mesh group and the left-hand bone, then attach only the prop. Load the prop with motion B to use its matching pose.
+- **3D scenes**. Pause the full Control room scene at 2 seconds. Select Hoshino’s slot and pick Airi under Body. Hina stays in slot 2. Use Original camera to review the shot and Free camera to inspect the back. Open supported shots in Studio to fine-tune the rig.
 
-</details>
+![Control room with the original camera and both cast slots](public/guide/en/story.webp)
 
-## Run locally
+## Save a transparent loop or a video with sound
 
-Use a WebGL 2 browser. Models load on demand, so the first preview needs a network connection. For local development, use Node.js 22.13+ and npm.
+1. Left-drag to orbit, right-drag to pan and scroll to zoom. Pause with Space and step with `←` / `→`. In landscape on a phone, close the panels and reopen them at the screen edges.
+2. Open **Export** or the image and video section on the right in 3D scenes. Choose the frame and an original, preset or custom resolution. Try a square frame for an avatar.
+3. Start with **480 px, 15 fps, Transparent** and **Trim to 3 seconds**. Check both endpoints. Adjust GIF palette and quality in the advanced options, then render and save. Use PNG for a still or PNG ZIP for an image sequence.
+4. For video, preview a track under **Music** and apply it. Balance music, voice and effects. Include audio and choose MP4 or WebM according to browser support. MP4 fills transparent areas with a solid color. GIFs are silent.
+
+![Transparent export settings, a three-second trim and the five output options](public/guide/en/export.webp)
+
+## Run the studio locally
+
+The online studio needs WebGL 2. It loads models, music and scenes on demand. Large scenes take longer the first time you open them. Use Node.js 25 and npm to preview the published configuration.
 
 ```sh
 git clone https://github.com/KivotosRigStudio/web.git
 cd web
 npm ci
-npm run dev
+npm run build:published
+npm run preview -- --mode published --base=/kivotos-rig-studio/
 ```
 
-Open the URL printed by Vite. Run `npm test` for the test suite and `npm run build` for a production build. Tests that need external assets may be skipped.
+Open the address printed by Vite. Run `npm test` for the public tests. Build for GitHub Pages with `npm run build -- --mode published --base=/web/`. Both sites use the same [pinned data revisions](vite.config.ts). If you have the matching local asset directories next to the repository, use `npm run build:local` and `npm run preview:local`. Run `npm run test:local` to check the local assets. The source checkout alone does not include the entire game library.
 
-[EX](docs/jp-ex-development.md) · [Café](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [Furniture packs](tools/README-furniture-extract.md)
+[GitHub Pages](.github/workflows/pages.yml) · [Space](https://huggingface.co/spaces/8Cx4SQBvJJYvLt/kivotos-studio) · [Runtime data](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-data) · [Source mirror](https://huggingface.co/datasets/8Cx4SQBvJJYvLt/kivotos-studio-source)
 
-<details>
-<summary>Developer notes and deployment</summary>
+[EX](docs/jp-ex-development.md) · [Cafe](docs/cafe-development.md) · [Recast](docs/recast-development.md) · [pack.json](tools/README-furniture-extract.md) · [Proxy](deploy/cloudflare-worker.js)
 
-## 🧠 Architecture
+## Feedback, credits and license
 
-```mermaid
-flowchart LR
-    subgraph Sources["Zero-Storage Live Sources"]
-        WIKI["bluearchive.wiki API<br/>Module:ModelViewer/data.json"]
-        CDN["jsDelivr CDN<br/>289 Student GLBs"]
-        JOINT["SD_archive Releases<br/>16 Joint Victory .joint.br"]
-        FURN["Local / Remote<br/>Cafe Furniture Packs"]
-    end
+When [reporting an issue](https://github.com/KivotosRigStudio/web/issues), include your browser, actor A, motion B, clip and timestamp. For export issues, include format, size and frame rate. [Pull requests](https://github.com/KivotosRigStudio/web/pulls) are welcome. Keep personal details and game archives out of reports.
 
-    subgraph Engine["Three.js Multi-Slot Dual-Rig Engine (1–4 Slots)"]
-        CACHE["IndexedDB LRU Cache<br/>+ GLB Dissector"]
-        DRIVER["Driver Rig B<br/>Native CUBICSPLINE Mixer<br/>+ Scene Props / Vehicles"]
-        SOLVER["World-Space RetargetEngine<br/>Rest-Pose Delta · Part Mixer<br/>Eye Delta · Mouth Fallback"]
-        ACTOR["Actor Rig A<br/>Body + Halo + Mouth<br/>+ Verlet Spring Physics"]
-        PROPS["PropManager + Gizmo<br/>A/B/C Weapon & Halo Swap<br/>Furniture Sync"]
-    end
+[bluearchive.wiki](https://bluearchive.wiki/wiki/Models) · [BlueArchiveModels](https://github.com/lihaohong6/BlueArchiveModels) · [MirahezeDevScripts](https://github.com/lihaohong6/MirahezeDevScripts) · [SD_archive](https://github.com/dxsworks/SD_archive)
 
-    subgraph Export["Rendering & Deterministic Export"]
-        LOOK["Authentic Unlit / Soft-Lit<br/>25% Smooth-Normal Outline"]
-        WORKER["Web Worker (gifenc / fflate)<br/>Native-Res Transparent GIF<br/>PNG ZIP · WebM · MP4"]
-    end
+[Three.js](https://threejs.org/) · [React](https://react.dev/) · [Zustand](https://zustand-demo.pmnd.rs/) · [gifenc](https://github.com/mattdesl/gifenc) · [fflate](https://github.com/101arrowz/fflate) · [Mediabunny](https://mediabunny.dev/) · [Lucide](https://lucide.dev/)
 
-    WIKI --> CDN --> CACHE
-    JOINT --> CACHE
-    FURN --> CACHE
-    CACHE --> DRIVER --> SOLVER --> ACTOR
-    DRIVER --> PROPS
-    ACTOR --> LOOK --> WORKER
-    PROPS --> LOOK
-```
+Kivotos Rig Studio is an unofficial, non-commercial fan project, independent of NEXON Games and Yostar. Blue Archive characters, models, art, animation and audio belong to their respective rights holders. The MIT license applies to the project code.
 
-## 🪑 Interactive Cafe Furniture Packs
-
-All **217 Wiki models with embedded props/instruments/vehicles** work out of the box. For standalone Blue Archive Cafe furniture extracted from game bundles (e.g. via [`ZM-Kimu/Blue-Archive-Asset-Downloader`](https://github.com/ZM-Kimu/Blue-Archive-Asset-Downloader) or AssetStudio), drag-and-drop a `.glb`, multi-file selection, or `.zip` archive directly into the viewport or **Props → Import Local Furniture / Borrow Any Prop**.
-
-See **[tools/README-furniture-extract.md](tools/README-furniture-extract.md)** for the `pack.json` manifest specification and extraction workflow.
-
----
-
-## GitHub Pages
-
-[Open the studio](https://kivotosrigstudio.github.io/web/). Each push to main runs the [Pages workflow](.github/workflows/pages.yml). See [asset configuration](docs/jp-ex-development.md) for the five public directories required by EX, story and café scenes.
-
-For joint victory packs on static hosting, use **Joint → Offline Files / Proxy** to load a local `.joint.br` file or configure the [optional proxy](deploy/cloudflare-worker.js).
-
----
-
-<details>
-<summary><strong>📁 Project Structure</strong></summary>
-
-```text
-kivotos-rig-studio/
-├── .github/workflows/
-│   └── verify-studio.yml            # Build and test the studio
-├── deploy/
-│   └── cloudflare-worker.js        # Optional static-host CORS proxy for .joint.br packs
-├── docs/media/                     # README showcase screenshots & transparent GIF demo
-├── public/                         # Halo favicon, portrait atlas, Brotli license
-├── src/
-│   ├── components/                 # TopBar, LeftDrawer, RightInspector, AdjustInspector, TimelineDock, CropOverlay, ExportModal
-│   ├── data/                       # Fallback Wiki catalog metadata, 217 prop index, 16 joint combos
-│   ├── engine/                     # SceneManager, ModelLoader, OutlineEffect, RetargetEngine, SpringBoneSolver, PropManager, GifExporter
-│   ├── i18n/                       # Full EN / ZH / JA / KO UI dictionary + 145 student, academy & variant names
-│   ├── services/                   # Live Wiki API loader, IndexedDB LRU cache, jointLoader, furniturePack
-│   ├── store/                      # Zustand multi-slot studio state & export session
-│   └── workers/                    # Off-thread gifenc GIF encoder & fflate PNG ZIP bundler
-├── tools/
-│   └── README-furniture-extract.md # Cafe Furniture Interaction Pack format & extraction guide
-└── vite.config.ts                  # Vite + Tailwind v4 + BASE_PATH + /api/joint/* Brotli proxy
-```
-
-</details>
-
-</details>
-
-## Contribute
-
-[Open an issue](https://github.com/KivotosRigStudio/web/issues/new) with the browser, device, Actor A, Motion B and the timestamp where the pose breaks. For export bugs, include the format, crop and frame rate. [Pull requests](https://github.com/KivotosRigStudio/web/pulls) are welcome. Please describe how you checked the change and keep private data and game assets out of the report.
-
-## 🙏 Credits & Disclaimer
-
-- **3D Student Models & Wiki Viewer Reference:** [`bluearchive.wiki`](https://bluearchive.wiki/wiki/Models), [`lihaohong6/BlueArchiveModels`](https://github.com/lihaohong6/BlueArchiveModels), and [`lihaohong6/MirahezeDevScripts`](https://github.com/lihaohong6/MirahezeDevScripts)
-- **Joint Victory Formations & Animation Survey Reference:** [`dxsworks/SD_archive`](https://github.com/dxsworks/SD_archive)
-- **Core Libraries:** [Three.js](https://threejs.org/), [React](https://react.dev/), [Zustand](https://zustand-demo.pmnd.rs/), [gifenc](https://github.com/mattdesl/gifenc), [fflate](https://github.com/101arrowz/fflate), [Lucide](https://lucide.dev/)
-
-> **Disclaimer:** This is an unofficial, non-commercial fan-made web tool and is not affiliated with NEXON Games or Yostar. All *Blue Archive* characters, 3D models, and animations belong to their respective copyright holders. No copyrighted game model binaries are stored in this repository.
-
-## 📄 License
-
-Released under the [MIT License](LICENSE).
+[MIT License](LICENSE)

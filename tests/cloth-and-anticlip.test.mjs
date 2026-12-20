@@ -1394,3 +1394,26 @@ test('a fast authored wing track respects the slew bound on the composed local r
   assert.ok(p.bone.quaternion.equals(authored))
   model.dispose()
 })
+
+test('a raw EX cut-in does not project underground costumes onto the preview floor', () => {
+  const { model } = fixture()
+  const fit = new BodyColliders(model)
+  const point = V(0, -1.7979, 0)
+  const parts = fit.bodyShapeCount
+  fit.setFloorClip('Exs_Cutin_01')
+  assert.equal(fit.floorEnabled, false)
+  near(fit.floorDepth(point, 0), 0)
+  assert.equal(fit.bodyShapeCount, parts)
+  assert.ok(parts > 0, 'body capsules remain enabled')
+  fit.setFloorClip('CH0348_Exs_Cutin_08')
+  assert.equal(fit.floorEnabled, false)
+  fit.setFloorClip('Move_Ing')
+  near(fit.floorDepth(point, 0), 1.7979)
+  fit.floorEnabled = false  // an actual director/world-space track
+  fit.setFloorClip('Cafe_Walk')
+  assert.equal(fit.floorEnabled, false)
+  fit.floorEnabled = true
+  assert.equal(fit.floorEnabled, true)
+  fit.setFloorClip('EXS_Skill_1')
+  assert.equal(fit.floorEnabled, true, 'in-place battle/skill poses still use the ordinary plane')
+})

@@ -1,7 +1,7 @@
-import type { RecastTrack } from '../engine/RecastTrack'
+import { storyAudioParts, type RecastTrack } from '../engine/RecastTrack'
 import { shoulderTake } from '../engine/StoryPreview'
 import { useStudioStore as store } from '../store/useStudioStore'
-import { loadRecastCatalog, readRecastBackground, readRecastCamera, type RecastAction, type RecastScene } from './recastCatalog'
+import { loadRecastCatalog, readRecastBackground, readRecastCamera, recastAssetURL, type RecastAction, type RecastScene } from './recastCatalog'
 import type { PlayOptions } from './recastStage'
 
 export function storySource(action: RecastAction, scenes: readonly RecastScene[]) {
@@ -33,9 +33,9 @@ export function sharedStorySource(actions: RecastAction[], scenes: readonly Reca
 /** The live performance owns the set. Reuse it across cuts of the same
  * Director, without caching a second copy once the performance is closed. */
 export async function readStage(scene: RecastScene, options: PlayOptions, signal: AbortSignal,
-  source?: ReturnType<typeof storySource>): Promise<Pick<RecastTrack, 'camera' | 'background' | 'storyClip' | 'storySource'>> {
+  source?: ReturnType<typeof storySource>): Promise<Pick<RecastTrack, 'camera' | 'background' | 'storyClip' | 'storySource' | 'audio'>> {
   const set = source?.scene ?? scene
-  if (!set.camera && !set.background) return {}
+  if (!set.camera && !set.background && !set.audio) return {}
   const old = store.getState().slots.find(s => s.recast?.background)?.recast
   const reuse = old && (old.storyClip?.stage ?? old.scene) === set.id ? old.background : undefined
   const original = options.camera === 'original'
@@ -49,7 +49,10 @@ export async function readStage(scene: RecastScene, options: PlayOptions, signal
     stage: set.id, parts: source.parts, fps: set.camera!.fps, follow: !!camera && !original,
   } : undefined
   const alternate = !!set.camera?.original || set.roles.some(r => r.parts.some(p => p.action === shoulderTake))
-  return { camera, background, storyClip, storySource: { scene: set.id, alternate } }
+  const audio = set.audio ? { url: recastAssetURL(set.audio).href, parts: storyAudioParts(storyClip, set.duration) } : undefined
+  if (!set.camera && !set.background) return { audio }
+  return { camera, background, storyClip, audio,
+    storySource: { scene: set.id, alternate, hasBackground: !!set.background } }
 }
 
 /** Change the lens or scenery without reconstructing the cast, restarting

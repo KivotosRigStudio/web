@@ -1,14 +1,17 @@
 import { jointCombos } from '../data/jointCombos'
+import { playVictory } from './recastVictory'
+import { victorySelection } from './victoryGroups'
 import { newProp } from '../engine/PropTypes'
 import { jpStudent, exDonors } from '../engine/jpRoster'
 import { cinematicCopyWindows, cinematicSurface, separateCinematicCopies, loadCinematicCast } from '../engine/ExCinematicCast'
 import { isolateCastScale } from '../engine/RecastScale'
-import { loadExShot } from '../engine/ExCamera'
+import { loadDirectorCamera } from '../engine/ExCamera'
+import { vehicleShot } from '../engine/ExSequence'
+import { directorDuration, exDataRoot, exSeats, exVehicle, type ExSeat } from '../engine/ExPerformance'
 import { hasExLayers, loadExLayers } from '../engine/ExEffects'
 import { useStudioStore as store } from '../store/useStudioStore'
 import { jpAssets } from './jpAssets'
 import { readMotion } from './jpEx'
-import { readJointMembers } from './jointLoader'
 import { cafeCamera, cafePartnerTracks, loadCafeCatalog, loadCafeInteraction, loadCafePartners, type CafeEntry } from './cafeCatalog'
 import { knownActor, roleSlot, stagePerformance, type PlayOptions } from './recastStage'
 
@@ -67,11 +70,11 @@ export const rides = [
 ] as const
 
 export function playCombo(id: string, options: PlayOptions = {}) {
-  return stagePerformance(options, async signal => {
+  if (victorySelection('combo/'+id)) return playVictory('combo/'+id,options)
+  return stagePerformance(options, async () => {
     const ride = rides.find(x => x === id)
-    const combo = jointCombos.find(c => c.id === (ride ? 'toramaru' : id))
+    const combo = jointCombos.find(c => c.native && c.id === (ride ? 'toramaru' : id))
     if (!combo) throw Error('unknown_combo')
-    const clips = await readJointMembers(combo, new Map(), signal)
     const slots = combo.members.map((member, i) => {
       const model = member.model.replace(/\.glb$/, '')
       const slot = roleSlot(i + 1, 'combo/' + id, 'seat' + (i + 1), model, options)
@@ -83,7 +86,6 @@ export function playCombo(id: string, options: PlayOptions = {}) {
       if (combo.id === 'toramaru' && i === 1) slot.socket = { slotId: 1, bone: 'St_point', pitch: 90 }
       slot.clip = ride ? (i ? '' : 'SM015601_') + ride : member.start
       slot.endClip = ride ? undefined : member.end || undefined
-      slot.externalClips = clips[i]
       return slot
     })
     return { slots, duration: 0, chain: !ride }
@@ -91,25 +93,60 @@ export function playCombo(id: string, options: PlayOptions = {}) {
 }
 
 export async function exRoles(shot: string) {
+  const seats = exSeats(shot).map(s => ({ key: s.key, actor: jpStudent(s.student)!.studio, student: s.student,
+    start: s.windows[0][0], end: s.windows.at(-1)![1], windows: s.windows, projection: false, conditional: s.key === 'rider' }))
+  if (shot === exVehicle.id) return seats
   const donor = exDonors.find(s => s.cutins.some(c => c.shot.id === shot))
   const phase = donor?.cutins.find(c => c.shot.id === shot)
   if (!donor || !phase) throw Error('unknown_recast_shot')
   const windows = await cinematicCopyWindows(shot, jpAssets.camera)
   return [
-    { key: 'main', student: donor.id, start: 0, end: phase.duration, projection: false },
-    ...windows.map((window, i) => ({ key: 'copy' + (i + 1), student: donor.id, ...window })),
+    { key: 'main', student: donor.id, actor: donor.studio, start: 0, end: directorDuration(shot, phase.duration), projection: false },
+    ...windows.map((window, i) => ({ key: 'copy' + (i + 1), student: donor.id, actor: donor.studio, ...window })),
+    ...seats,
   ]
 }
 
-export function playEx(shot: string, options: PlayOptions & { effects?: boolean } = {}) {
+async function performer(scene: string, id: number, seat: ExSeat, options: PlayOptions, signal: AbortSignal) {
+  const student = jpStudent(seat.student)!
+  const raw = await readMotion(exDataRoot + 'cast/' + seat.file, seat.clip, signal)
+  const slot = roleSlot(id, scene, seat.key, student.studio, options)
+  const { clip, scale } = isolateCastScale(raw.clips[0])
+  slot.motion = student.studio
+  slot.jpEx = student.id
+  slot.clip = clip.name
+  slot.externalClips = [clip]
+  slot.recast = { ...slot.recast!, windows: seat.windows, worldSpace: true, castScale: scale, exSeat: seat }
+  slot.weapon.source = 'motionB'
+  return slot
+}
+
+export function playEx(shot: string, options: PlayOptions & { effects?: boolean; battle?: string } = {}) {
   return stagePerformance(options, async signal => {
+    if (shot === exVehicle.id) {
+      const scene = 'ex/' + shot
+      const [driver, passenger] = exSeats(shot)
+      const main = await performer(scene, 1, driver, options, signal)
+      if (options.camera !== false) {
+        await Promise.all([loadDirectorCamera(vehicleShot, signal), options.effects !== false && loadExLayers(shot)])
+        main.exCamera = shot
+        if (options.effects !== false) main.exEffects = shot
+      }
+      const slots = [main]
+      if (options.rider !== false) {
+        const rider = await performer(scene, 2, passenger, options, signal)
+        rider.socket = { slotId: main.id, bone: exVehicle.socket, pitch: 90 }
+        slots.push(rider)
+      }
+      return { slots, duration: exVehicle.duration, wide: !!main.exCamera }
+    }
     const donor = exDonors.find(s => s.cutins.some(c => c.shot.id === shot))
     const phase = donor?.cutins.find(c => c.shot.id === shot)
     if (!phase || !donor) throw Error('unknown_recast_shot')
     const effects = options.effects !== false && options.camera !== false && hasExLayers(shot)
     const [raw] = await Promise.all([
-      readMotion(jpAssets.motions + donor.file, phase.name, signal),
-      options.camera !== false && loadExShot(phase.shot),
+      readMotion(jpAssets.motions + donor.file, phase.name, signal, phase.shot),
+      options.camera !== false && loadDirectorCamera(phase.shot, signal),
       effects ? loadExLayers(shot) : loadCinematicCast(shot, jpAssets.camera),
     ])
     signal.throwIfAborted()
@@ -121,6 +158,10 @@ export function playEx(shot: string, options: PlayOptions & { effects?: boolean 
     main.motion = donor.studio
     main.clip = phase.name
     main.externalClips = raw.clips
+    if (options.battle) {
+      if (!raw.clips.some(c => c.name === options.battle)) throw Error('unknown_ex_sequence')
+      main.exBattle = options.battle
+    }
     if (!jpAssets.actors && !knownActor(donor.studio))
       main.recast!.file = new File([raw.buffer], donor.id + '.glb')
     main.exCamera = options.camera === false ? undefined : shot
@@ -142,6 +183,9 @@ export function playEx(shot: string, options: PlayOptions & { effects?: boolean 
       slot.weapon.source = 'hidden'
       return slot
     })]
-    return { slots, duration: phase.duration, wide: !!main.exCamera }
+    const partners = await Promise.all(exSeats(shot).map((s, i) => performer(scene, slots.length + 1 + i, s, options, signal)))
+    slots.push(...partners)
+    const battle = raw.clips.find(c => c.name === main.exBattle)
+    return { slots, duration: directorDuration(shot, phase.duration) + (battle?.duration ?? 0), wide: !!main.exCamera }
   })
 }

@@ -1,3 +1,4 @@
+import type { SlotLoadIssue } from '../engine/SlotLoadIdentity'
 import { jpMotionStudent, jpStudent } from '../engine/jpRoster'
 import { create } from 'zustand'
 import { snapshotModels, type CatalogModel } from '../services/wikiCatalog'
@@ -14,11 +15,11 @@ import {
 import type { ExportSettings, Viewport } from '../engine/exportSpec'
 import type { JointCombo } from '../data/jointCombos'
 import type { AnimationClip } from 'three'
-import type { RecastTrack } from '../engine/RecastTrack'
+import { onRecastDraw, type RecastTrack } from '../engine/RecastTrack'
 import { linkedExBattle } from '../engine/ExSequence'
 import { clipSequence, sequenceDuration } from '../engine/AnimationUtils'
 import type { WebGPUState } from '../engine/WebGPUContext'
-import { defaultRig, type RigSettings } from '../engine/RigDefinition'
+import { defaultRig, faceSelection, type RigSettings } from '../engine/RigDefinition'
 import type { ClipInfo, Shading } from '../engine/ModelLoader'
 import type { FaceTextureSupport } from '../engine/ExCharacterMaterial'
 
@@ -36,6 +37,7 @@ export interface Lighting {
 }
 export interface StageSettings {
   lighting: Lighting
+  original?: boolean
   shading: Shading
   anime?: boolean
   animeAngle?: number
@@ -58,6 +60,7 @@ export interface Slot extends Transform {
   cafeWindows?: RecastTrack['windows']
   recast?: RecastTrack
   headActor?: string
+  randomLocks?: Partial<Record<'actor' | 'head' | 'weapon' | 'halo', boolean>>
   position: Vec3
   yaw: number // Radians; synchronized with rotation[1] for Phase 2 callers.
   socket?: { slotId: number; bone: string; pitch: number }
@@ -67,6 +70,7 @@ export interface Slot extends Transform {
   exBattle?: string
   exEffects?: string
   exCamera?: string
+  exAudio?: import('../engine/ExAudio').ExAudioOptions
   embedded: Record<string, boolean>
   weapon: WeaponSettings
   halo: HaloSettings
@@ -74,6 +78,7 @@ export interface Slot extends Transform {
   externalClips: AnimationClip[]
 }
 export interface JointSession {
+  original?: Slot[]
   comboId: string | null
   chain: boolean
   members: {
@@ -87,7 +92,35 @@ export interface JointSession {
     end: string
   }[]
 }
+type PickTarget = 'actor' | 'motion' | 'head' | 'weapon' | 'halo' | 'face-eye' | 'face-mouth'
+
+// A click can be superseded before the model reaches the viewport.
+function rememberOnStage(id: number, field: PickTarget, model: string) {
+  function check() {
+    const s = useStudioStore.getState(), slot = s.slots.find(item => item.id === id)
+    if (!slot) return
+    const rt = s.runtime[id]
+    const selected = field === 'head' ? slot.headActor :
+      field === 'weapon' || field === 'halo' ? slot[field].source === 'donorC' && slot[field].donor :
+      field === 'face-eye' ? slot.rig.eyeSource === 'donorC' && slot.rig.faceDonor :
+      field === 'face-mouth' ? slot.rig.mouthSource === 'donorC' && (slot.rig.mouthDonor ?? slot.rig.faceDonor) :
+      slot[field]
+    if (selected !== model || !rt || rt.status === 'error') return
+    const face = rt.faceTextures
+    const donated = field === 'face-eye' ? face?.donor?.eyes : face?.mouthDonor?.mouth
+    const state = field === 'head' ? rt.headStatus :
+      field === 'weapon' ? rt.donorError ? 'error' : rt.loadedWeapon === model ? 'ready' : 'loading' :
+      field === 'halo' ? rt.haloDonorError ? 'error' : rt.loadedHalo === model ? 'ready' : 'loading' :
+      field === 'face-eye' || field === 'face-mouth' ? donated ? 'ready' : face?.donorStatus === 'loading' ? 'loading' : 'error' :
+      rt.status
+    if (state === 'loading' || rt.status === 'loading') onRecastDraw(check)
+    else if (state === 'ready') s.remember(model)
+  }
+  onRecastDraw(check)
+}
+
 export interface SlotRuntime {
+  loadIssue?: SlotLoadIssue
   headAvailable?: boolean
   headStatus?: 'loading' | 'ready' | 'error'
   status: 'loading' | 'ready' | 'error'
@@ -96,15 +129,22 @@ export interface SlotRuntime {
   clips: ClipInfo[]
   actorClips: ClipInfo[]
   attachmentNames: string[]
+  loadedWeapon?: string
+  loadedHalo?: string
   donorError?: boolean
   haloDonorError?: boolean
   faceTextures?: {
     actor?: FaceTextureSupport
     motion?: FaceTextureSupport
     donor?: FaceTextureSupport
+    mouthDonor?: FaceTextureSupport
     donorStatus?: 'loading' | 'ready' | 'error'
+    eyeFailed?: boolean
+    mouthFailed?: boolean
   }
   propGroups: string[]
+  propHeadwear?: ReadonlySet<string>
+  crossProps?: boolean
   manualOnlyTargets?: ReadonlySet<string>
   targetNames: string[]
   sourceNames: string[]
@@ -120,6 +160,21 @@ interface Timeline {
   chainStartEnd: boolean
   seekRevision: number
 }
+export function donorsReady(slot: Slot, runtime?: SlotRuntime) {
+  return (slot.weapon.source !== 'donorC' || !!slot.weapon.donor && runtime?.loadedWeapon === slot.weapon.donor) &&
+    (slot.halo.source !== 'donorC' || !!slot.halo.donor && runtime?.loadedHalo === slot.halo.donor)
+}
+
+// The clock can survive an explicitly unavailable part (the UI still reports it,
+// and ready()/export reject it). A selected real donor in flight must not eat
+// the beginning of a short cut-in or trigger its one-shot sounds without it.
+export function pendingChosenDonor(slot: Slot, runtime?: SlotRuntime): boolean {
+  return (slot.weapon.source === 'donorC' && !!slot.weapon.donor && !runtime?.donorError &&
+      runtime?.loadedWeapon !== slot.weapon.donor) ||
+    (slot.halo.source === 'donorC' && !!slot.halo.donor && !runtime?.haloDonorError &&
+      runtime?.loadedHalo !== slot.halo.donor)
+}
+
 export const initialRuntime = (previous?: SlotRuntime): SlotRuntime => ({
   // Reloading a motion leaves independently mounted donors in place.
   ...(previous?.haloDonorError && { haloDonorError: true }),
@@ -149,6 +204,9 @@ export function createSlot(id: number, actor: string = defaultModel): Slot {
     rig: defaultRig(),
     externalClips: [],
   }
+}
+function castAppearance({ headActor, weapon, halo, randomLocks }: Slot) {
+  return { headActor, weapon, halo, randomLocks }
 }
 function readPreference(key: string) {
   try {
@@ -198,10 +256,14 @@ const firstLanguage = detectBrowserLanguage(
 )
 
 interface UI {
+  actorFilters?: import('../services/catalogSearch').ActorFilters
+  actorPicker?: string
+  lineupDraft?: { action: string; title: string; actor?: string }[]
+  clipBrowser?: number
   clipsOpen?: boolean
   guideOpen: boolean
   left: LeftTab
-  recastBrowse?: 'groups' | 'formation'
+  recastBrowse?: 'performances' | 'groups' | 'formation' | 'ex' | 'model' | 'furniture' | 'lineup'
   right: InspectorTab
   leftOpen: boolean
   rightOpen: boolean
@@ -215,6 +277,9 @@ interface StudioState {
   language: Language
   theme: 'light' | 'dark'
   recentPicks: string[]
+  favorites: string[]
+  remember: (model: string, target?: PickTarget) => void
+  favorite: (model: string) => void
   ui: UI
   models: CatalogModel[]
   wiki: 'connecting' | 'live' | 'offline'
@@ -223,7 +288,7 @@ interface StudioState {
   activeId: number
   runtime: Partial<Record<number, SlotRuntime>>
   stage: StageSettings
-  camera: { preset: CameraPreset; revision: number; recastFocus?: { slot: number; face: boolean } }
+  camera: { preset: CameraPreset; revision: number; exFree?:boolean; recastFocus?: { slot: number; face: boolean } }
   props: MountedProp[]
   selectedProp: string | null
   proxyBase: string
@@ -276,6 +341,12 @@ export function formationStartWindow(slots: Slot[], runtime: StudioState['runtim
     ),
   )
 }
+export function freeSlotId(s: Pick<StudioState,'slots'|'joint'>) {
+  if (s.slots.length >= 4) return
+  // Keep the IDs of temporarily removed performers available for restoring the cast.
+  return [1, 2, 3, 4].find(id => !s.slots.some(slot => slot.id === id) && !s.joint.original?.some(slot => slot.id === id))
+}
+
 function stageDuration(slots: Slot[], runtime: StudioState['runtime'], chain: boolean, props: MountedProp[]) {
   const startWindow = formationStartWindow(slots, runtime, chain)
   return Math.max(
@@ -363,7 +434,21 @@ export const useStudioStore = create<StudioState>((set, get) => {
     setGpu: (gpu) => set({ gpu }),
     language: firstLanguage,
     theme: readPreference('theme') === 'dark' ? 'dark' : 'light',
-    recentPicks: [],
+    recentPicks: JSON.parse(readPreference('recentPicks') ?? '[]'),
+    favorites: JSON.parse(readPreference('favorites') ?? '[]'),
+    remember(model, target) {
+      if (model.startsWith('local:')) return
+      if (target) return rememberOnStage(get().activeId, target, model)
+      const recentPicks = [model, ...get().recentPicks.filter(id => id !== model)].slice(0, import.meta.env?.LOCAL_PLAYER ? 12 : 5)
+      savePreference('recentPicks', JSON.stringify(recentPicks))
+      set({recentPicks})
+    },
+    favorite(model) {
+      const list = get().favorites
+      const favorites = list.includes(model) ? list.filter(id => id !== model) : [model,...list]
+      savePreference('favorites', JSON.stringify(favorites))
+      set({favorites})
+    },
     ui: {
       guideOpen: false,
       left: 'characters',
@@ -381,6 +466,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
     activeId: 1,
     runtime: {},
     stage: {
+      original: !!import.meta.env?.LOCAL_PLAYER,
       lighting: { key: 1.7, fill: 0.55, rim: 0.35, hemisphere: 1.2, ambient: 0.45 },
       shading: 'unlit',
       outline: true,
@@ -408,12 +494,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
         let runtime = patch.jpEx ? initialRuntime(s.runtime[id]) : s.runtime[id]
         // Adjusting an offset won't reload a failed donor. Keep the error
         // until the user switches the source or chooses a different asset.
-        if (runtime?.haloDonorError && patch.halo &&
+        if (runtime && patch.halo &&
           (patch.halo.source !== original.halo.source || patch.halo.donor !== original.halo.donor))
-          runtime = { ...runtime, haloDonorError: false }
-        if (runtime?.donorError && patch.weapon &&
+          runtime = { ...runtime, haloDonorError: false, loadedHalo: undefined }
+        if (runtime && patch.weapon &&
           (patch.weapon.source !== original.weapon.source || patch.weapon.donor !== original.weapon.donor))
-          runtime = { ...runtime, donorError: false }
+          runtime = { ...runtime, donorError: false, loadedWeapon: undefined }
         const slots = s.slots.map((slot) => (slot.id === id ? patchSlot(slot, patch) : slot))
         return {
           slots,
@@ -439,7 +525,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
         fresh.externalClips = current.externalClips
         fresh.jpEx = current.jpEx
         fresh.clip = current.clip
-        fresh.weapon = current.weapon
+        Object.assign(fresh, castAppearance(current))
+        Object.assign(fresh.rig, faceSelection(current.rig))
         if (current.recast.file) fresh.recast = { scene, role: current.recast.role, file: current.recast.file }
       }
       const slots = s.slots.filter(slot => !removed.has(slot.id)).map(slot => {
@@ -497,6 +584,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         timeline: resetTime({ ...s.timeline, chainStartEnd: true }, 0),
         joint: {
           comboId: combo.id,
+          original: slots,
           chain: true,
           members: combo.members.map((m, i) => ({
             slotId: i + 1,
@@ -525,10 +613,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
     },
     viewport: { width: 1280, height: 800, dpr: 1, safe: { x: 320, y: 76, width: 640, height: 634 } },
     exportSettings: {
-      aspect: '1:1',
-      resolution: 'original',
-      fps: 24,
-      background: 'transparent',
+      aspect: import.meta.env?.LOCAL_PLAYER?'16:9':'1:1',
+      resolution: import.meta.env?.LOCAL_PLAYER?1920:'original',
+      fps: import.meta.env?.LOCAL_PLAYER?30:24,
+      background: import.meta.env?.LOCAL_PLAYER?'stage':'transparent',
       solidColor: '#dce8f7',
       alphaCutoff: 128,
       quality: 'balanced',
@@ -556,7 +644,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         return {
           ui,
           ...(useExFrame && { exportSettings: { ...s.exportSettings, aspect: '16:9' as const } }),
-          ...((openingExport || useExFrame) && { camera: { preset: 'fitCrop', revision: s.camera.revision + 1 } }),
+          ...(((openingExport && !s.camera.exFree && !s.camera.recastFocus) || useExFrame) && { camera: { preset: 'fitCrop', revision: s.camera.revision + 1 } }),
         }
       }),
     setCatalog: (models, wiki) => set({ models, wiki }),
@@ -571,7 +659,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
     },
     addSlot() {
       const s = get()
-      const id = [1, 2, 3, 4].find((n) => !s.slots.some((slot) => slot.id === n))
+      const id = freeSlotId(s)
       if (!id) return
       const slot = createSlot(id, s.slots.find((x) => x.id === s.activeId)?.actor)
       slot.position[0] = Math.max(...s.slots.map((k) => k.position[0])) + 1.25
@@ -598,8 +686,9 @@ export const useStudioStore = create<StudioState>((set, get) => {
         runtime,
         props,
         selectedProp: s.props.some((p) => p.id === s.selectedProp && p.slotId === id) ? null : s.selectedProp,
-        joint: { ...s.joint, members: s.joint.members.filter((m) => m.slotId !== id) },
-        timeline: resetTime(s.timeline, stageDuration(slots, runtime, s.timeline.chainStartEnd, props)),
+        joint: s.joint.original ? s.joint : { ...s.joint, members: s.joint.members.filter((m) => m.slotId !== id) },
+        camera: s.camera.recastFocus?.slot === id ? {preset:'group', revision:s.camera.revision+1} : s.camera,
+        timeline: resizeTime(s.timeline, stageDuration(slots, runtime, s.timeline.chainStartEnd, props), s.exportSettings.fps),
       })
     },
     focusSlot(id) {
@@ -607,12 +696,13 @@ export const useStudioStore = create<StudioState>((set, get) => {
       if (s.slots.some((slot) => slot.id === id)) set({ activeId: id, selectedProp: null })
     },
     assign(role, model) {
-      set((s) => ({ recentPicks: [model, ...s.recentPicks.filter((id) => id !== model)].slice(0, 5) }))
       const slot = get().slots.find((s) => s.id === get().activeId)!
+      get().remember(model, import.meta.env?.LOCAL_PLAYER && slot[role] !== model ? role : undefined)
       if (role === 'actor') return get().castActor(slot.id, model)
       if (slot.recast) get().leaveRecast(slot.id)
       if (slot.recast || slot[role] !== model)
         updateActive({
+          ...(slot.recast && castAppearance(slot)),
           motion: model,
           jpEx: undefined,
           exBattle: undefined,
@@ -635,6 +725,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         updateActive({
           endClip: undefined,
           embedded: {},
+          ...(s.recast && castAppearance(s)),
           actor: s.motion,
           motion: s.actor,
           jpEx: undefined,
@@ -701,6 +792,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       set((s) => {
         if (!s.slots.some((slot) => slot.id === id)) return s
         const runtime = { ...s.runtime, [id]: { ...(s.runtime[id] ?? initialRuntime()), ...data } }
+        if (data.status==='ready' || data.status==='loading') delete runtime[id]!.loadIssue
         let slots = s.slots
         const clips = data.clips
         if (clips && data.status === 'ready') {
@@ -709,6 +801,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
             if (slot.recast) {
               // Never report success for an unrelated automatic preview.
               runtime[id]!.status = 'error'
+              runtime[id]!.loadIssue = { step:'clip', reason:'selected_clip_unavailable' }
               return slot
             }
             if (slot.cafeClip === slot.clip) return slot
@@ -821,7 +914,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
           (exportSettings.showViewfinder && !s.exportSettings.showViewfinder)
         return {
           exportSettings,
-          ...(refit && { camera: { preset: 'fitCrop', revision: s.camera.revision + 1 } }),
+          ...(refit && !s.camera.exFree && !s.camera.recastFocus && { camera: { preset: 'fitCrop', revision: s.camera.revision + 1 } }),
         }
       }),
   }

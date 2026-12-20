@@ -39,15 +39,15 @@ export function JointLibrary() {
   }
   return (
     <div className="work-scroll">
-      <button className="recast-victories" onClick={() =>
+      {!import.meta.env.LOCAL_PLAYER && <button className="recast-victories" onClick={() =>
         useStudioStore.getState().updateUI({ left: 'recast', recastBrowse: 'groups' })}>
         <UsersRound size={16} />
         <span><b>{t('recastVictories')}</b><small>{t('recastTeams')}</small></span>
         <ChevronRight size={15} />
-      </button>
-      <details className="disclosure offline-settings">
+      </button>}
+      <details className="disclosure offline-settings" open={import.meta.env.LOCAL_PLAYER}>
         <summary>
-          {t('offlineProxy')}
+          {import.meta.env.LOCAL_PLAYER ? t('importJoint') : t('offlineProxy')}
           {files.size > 0 && <span className="counter">{files.size}</span>}
         </summary>
         <label className="rig-select">
@@ -96,17 +96,18 @@ export function JointLibrary() {
           )
         })}
       </details>
-      {[true, false].map((native) => (
+      {(import.meta.env.LOCAL_PLAYER ? [false] : [true, false]).map((native) => (
         <section key={String(native)}>
           <h3 className="work-heading">
             <UsersRound size={15} />
-            {t(native ? 'nativeCombo' : 'official')}
+            {import.meta.env.LOCAL_PLAYER ? t('localCombo') : t(native ? 'nativeCombo' : 'official')}
           </h3>
           {jointCombos
             .filter((c) => c.native === native)
             .map((combo) => (
               <article className="asset-row" key={combo.id} data-active={selected === combo.id}>
-                <button className="asset-title" onClick={() => void open(combo)}>
+                <button className="asset-title" onClick={() => import.meta.env.LOCAL_PLAYER &&
+                  !combo.members.every(m => files.has(jointSlug(m.model))) ? setSelected(combo.id) : void open(combo)}>
                   <b>{combo.title[lang]}</b>
                   <span className="counter">{combo.members.length}</span>
                   <ChevronRight size={14} />
