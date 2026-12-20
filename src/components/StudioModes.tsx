@@ -1,4 +1,6 @@
-import { Armchair, Box, Clapperboard, Coffee, PersonStanding, UsersRound, UserRound } from 'lucide-react'
+import { useLayoutEffect } from 'react'
+import { useCompactMenu } from './shared'
+import { Armchair, Box, Clapperboard, Coffee, LayoutGrid, PersonStanding, UsersRound, UserRound, X } from 'lucide-react'
 import { useStudioStore as store, useText } from '../store/useStudioStore'
 import './studioModes.css'
 import { MusicButton } from './MusicPanel'
@@ -28,9 +30,25 @@ export function StudioModes({active}: {active?: string}) {
   const current = active === 'field' ? 'timeline' : active ??
     (left === 'cafe' ? 'cafe' : left === 'jpLibrary' ? 'ex' : left === 'joint' ? 'multi' : left === 'props' ? 'furniture' :
       left !== 'recast' ? 'studio' : browse === 'performances' ? 'timeline' : browse === 'lineup' || browse === 'groups' ? 'multi' : browse === 'ex' || browse === 'furniture' ? browse : 'motion')
-  return <nav className="studio-modes" aria-label={t('studioModes')}>
-    {modes.map(([key,title,Icon]) =>
-      <a href={'#'+key} key={key} title={t(title)} aria-label={t(title)} aria-current={key === current ? 'page' : undefined}
+  const { ref: nav, more, setMore } = useCompactMenu()
+  const language = store(s => s.language)
+  useLayoutEffect(() => {
+    const row = nav.current!
+    const reveal = () => {
+      const selected = row.querySelector<HTMLElement>('[aria-current]')
+      if (selected && row.scrollWidth > row.clientWidth)
+        selected.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(row)
+    reveal()
+    return () => observer.disconnect()
+  }, [current, language])
+  return <nav ref={nav} className="studio-modes" aria-label={t('studioModes')} data-expanded={more}
+    onClick={e => { if (!(e.target as Element).closest('.mode-more')) setMore(false) }}>
+    {modes.map(([key,title,Icon], i) =>
+      <a href={'#'+key} key={key} className={i >= 4 ? 'extra-mode' : undefined}
+        title={t(title)} aria-label={t(title)} aria-current={key === current ? 'page' : undefined}
         onClick={e => {
           if (!active && key !== 'timeline' && (current === key || location.hash === '#'+key)) {
             e.preventDefault()
@@ -39,7 +57,13 @@ export function StudioModes({active}: {active?: string}) {
           }
         }}>
         <Icon size={16}/><span>{t(title)}</span>
+        {key === 'studio' && <span className="mode-short">{t('navCastShort')}</span>}
       </a>)}
     <MusicButton/>
+    <button className="mode-more" aria-label={t('more') + ' · ' + t('studioModes')}
+      aria-expanded={more} onClick={() => setMore(!more)}>
+      {more ? <X size={19}/> : <LayoutGrid size={19}/>}
+      <span>{t(more ? 'collapse' : 'more')}</span>
+    </button>
   </nav>
 }

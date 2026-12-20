@@ -4,10 +4,10 @@ import {
   type KeyboardEvent as ReactKeyEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Link2, Pause, Play, Repeat2, StepBack, StepForward, Square, RotateCcw, Maximize, Expand } from 'lucide-react'
-import { useStudioStore, useText } from '../store/useStudioStore'
+import { Link2, Pause, Play, Repeat2, StepBack, StepForward, Square, RotateCcw, Maximize, Expand, Ellipsis, Minimize2 } from 'lucide-react'
+import { singlePanel, useStudioStore, useText } from '../store/useStudioStore'
 import { clipTiming } from '../engine/exportSpec'
-import { IconButton, SelectBox } from './shared'
+import { IconButton, SelectBox, useCompactMenu } from './shared'
 
 type Thumb = 'trimStart' | 'time' | 'trimEnd'
 
@@ -38,6 +38,16 @@ export function TimelineDock() {
     const main = s.slots.find(slot => slot.exBattle)
     return main && s.runtime[main.id]?.clips.find(c => c.name===main.clip)?.duration
   })
+  const { ref: dock, more, setMore } = useCompactMenu()
+  const expanded = useStudioStore(s => !s.ui.leftOpen && !s.ui.rightOpen)
+  const lastPanel = useRef<'left' | 'right'>('left')
+  const togglePreview = () => {
+    const { ui, updateUI } = useStudioStore.getState()
+    if (!expanded) lastPanel.current = ui.rightOpen && !ui.leftOpen ? 'right' : 'left'
+    const both = !singlePanel()
+    updateUI({ leftOpen: expanded && (both || lastPanel.current === 'left'), rightOpen: expanded && (both || lastPanel.current === 'right') })
+    setMore(false)
+  }
   const chainLabel = t('start') + ' → ' + t('end')
   const axis = useRef<HTMLDivElement>(null)
   const seek = useStudioStore(s=>s.seek)
@@ -125,7 +135,7 @@ export function TimelineDock() {
     return () => window.removeEventListener('keydown', shortcut)
   }, [])
   return (
-    <section className="timeline glass" aria-label={t('timeline')}>
+    <section className="timeline glass" ref={dock} data-more={more} aria-label={t('timeline')}>
       <div className="transport">
         <IconButton
           className="play-button"
@@ -139,11 +149,11 @@ export function TimelineDock() {
             <Play size={15} fill="currentColor" />
           )}
         </IconButton>
-        <IconButton label={t('stop')} disabled={!duration} onClick={()=>seek(start)}><Square size={14}/></IconButton>
-        <IconButton label={t('restart')} disabled={!duration} onClick={()=>{seek(start);set({playing:true})}}><RotateCcw size={15}/></IconButton>
+        <IconButton className="extra-control" label={t('stop')} disabled={!duration} onClick={()=>seek(start)}><Square size={14}/></IconButton>
+        <IconButton className="extra-control" label={t('restart')} disabled={!duration} onClick={()=>{seek(start);set({playing:true})}}><RotateCcw size={15}/></IconButton>
         <IconButton label={t('prev')} disabled={!duration} onClick={()=>seek(time-1/fps)}><StepBack size={15}/></IconButton>
         <IconButton label={t('next')} disabled={!duration} onClick={()=>seek(time+1/fps)}><StepForward size={15}/></IconButton>
-        <IconButton label={t('loop')} aria-pressed={loop} onClick={() => set({ loop: !loop })}>
+        <IconButton className="loop-control" label={t('loop')} aria-pressed={loop} onClick={() => set({ loop: !loop })}>
           <Repeat2 size={16} />
         </IconButton>
         <button
@@ -170,13 +180,17 @@ export function TimelineDock() {
             </option>
           ))}
         </SelectBox>
-        <IconButton label={t('widen')} onClick={()=>{
-          const {ui,updateUI}=useStudioStore.getState()
-          const show=!ui.leftOpen&&!ui.rightOpen
-          updateUI({leftOpen:show,rightOpen:show&&window.innerWidth>900})
-        }}><Expand size={15}/></IconButton>
-        <IconButton label={t('fullscreen')} onClick={()=>void document.querySelector('.stage-surface')?.requestFullscreen()}>
-          <Maximize size={15}/>
+        <IconButton label={t(expanded ? 'restorePanels' : 'widen')} aria-pressed={expanded} onClick={togglePreview}>
+          {expanded ? <Minimize2 size={16} /> : <Expand size={15} />}
+        </IconButton>
+        <IconButton className="extra-control full-control" label={t('fullscreen')} onClick={() => {
+          const surface = document.querySelector('.stage-surface')
+          if (document.fullscreenEnabled && surface?.requestFullscreen) void surface.requestFullscreen()
+          else if (!expanded) togglePreview()
+          setMore(false)
+        }}><Maximize size={15}/></IconButton>
+        <IconButton className="transport-more" label={t('more')} aria-expanded={more} onClick={() => setMore(!more)}>
+          <Ellipsis size={18}/>
         </IconButton>
         <time>
           <b>{time.toFixed(2)}</b>
@@ -234,7 +248,8 @@ export function TimelineDock() {
           className="trim-readout"
           title={t('trimIn') + ' ' + start.toFixed(2) + ' s → ' + t('trimOut') + ' ' + end.toFixed(2) + ' s'}
         >
-          {span.toFixed(2)} s · {frames} {t('frames')}
+          <span className="scrub-time"><b>{time.toFixed(2)}</b> / {duration.toFixed(2)} s</span>
+          <span className="scrub-trim">{span.toFixed(2)} s · {frames} {t('frames')}</span>
         </output>
       </div>
     </section>

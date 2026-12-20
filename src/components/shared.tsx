@@ -1,4 +1,4 @@
-import { useCallback, useState, type CSSProperties, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Box, ChevronDown, Focus, PersonStanding, ScanFace, UserRound } from 'lucide-react'
 import { portraitColumns, portraitIndex, portraitRows } from '../data/portraits'
 import { jpLabel, jpMotionStudent } from '../engine/jpRoster'
@@ -16,6 +16,31 @@ export const cameraPresets = [
   { key: 'face', icon: ScanFace },
   { key: 'reset', icon: Focus },
 ] as const
+
+export function useCompactMenu() {
+  const ref = useRef<HTMLElement>(null)
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    if (!more) return
+    const outside = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) setMore(false)
+    }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(false) }
+    const orientation = window.matchMedia('(orientation: portrait)')
+    const rotate = () => setMore(false)
+    orientation.addEventListener('change', rotate)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      orientation.removeEventListener('change', rotate)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [more])
+  return { ref, more, setMore }
+}
 
 export function SelectBox({
   displayLabel,

@@ -148,8 +148,11 @@ function Session({media,director,selectDirector}:{media:Media;director?:number;s
           <span className="audio-controls"><button title={t(volume?'musicMute':'unmute')} onClick={()=>setVolume(volume?0:.7)}>{volume?<Volume2/>:<VolumeX/>}</button>
             <input type="range" min="0" max="1" value={volume} step=".01" aria-label={t('volume')} onChange={e=>setVolume(+e.target.value)}/>
             {!!mix.id && <small>{mix.id===999?t('musicMute'):'BGM '+mix.id}</small>}</span>
-          <button className="icon" title={t('widen')} aria-pressed={wide} onClick={()=>setWide(!wide)}><Expand/></button>
-          <button className="icon" title={t('fullscreen')} onClick={()=>void screen.current?.requestFullscreen()}><Maximize/></button>
+          <button className="icon" aria-label={t(wide?'restorePanels':'widen')} title={t(wide?'restorePanels':'widen')} aria-pressed={wide} onClick={()=>setWide(!wide)}><Expand/></button>
+          <button className="icon" aria-label={t('fullscreen')} title={t('fullscreen')} onClick={()=>{
+            if(document.fullscreenEnabled && screen.current?.requestFullscreen) void screen.current.requestFullscreen()
+            else setWide(true)
+          }}><Maximize/></button>
         </div>
       </div>
     </section>

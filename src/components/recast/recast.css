@@ -307,3 +307,37 @@
   .rc-work:has(.rc-edit-cast) { gap:3px; padding-block:4px }
   .rc-work:has(.rc-edit-cast) .rc-person { padding-block:2px }
 }
+
+.rc-work .motion-categories { display: none; }
+@media (max-width: 900px), (max-width: 1180px) and (pointer: coarse) {
+  .rc-work .motion-categories {
+    display: flex; min-height: 40px; min-width: 54px; max-width: 36%; gap: 4px;
+    padding: 0 8px; border-radius: 9px; color: var(--ink-accent); background: var(--control);
+  }
+  .motion-categories span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .motion-categories[aria-expanded=true] svg { transform: rotate(180deg); }
+  .rc-filters[data-motions=true][data-categories=false] > :is(.rc-filter + .rc-filter, .motion-groups) { display: none; }
+  .rc-work .rc-list .rc-entry { min-height: 54px; padding: 7px 4px; }
+  .rc-work .rc-identity strong { font-size: 14px; }
+  .rc-work .rc-identity small, .rc-work .rc-tail time { font-size: 12px; }
+  .rc-work .motion-scope .motion-source { min-height: 40px; }
+  .motion-scope .motion-source :is(b,span) { font-size: 13px; }
+  .rc-work .motion-targets button { min-height: 46px; }
+  .rc-work :is(.rc-link, .rc-return, .rc-person, .rc-image, .icon-button, .rc-edit-cast, .select-box) { min-height: 40px; }
+  .rc-work :is(.motion-groups, .rc-choice, .rc-switch, .cast-actions) button { min-height: 36px; font-size: 12px; }
+  .rc-work .icon-button { width: 40px; }
+  .rc-work .rc-return:not(.rc-ex-shortcut) { position: static; width: 100%; padding: 4px; margin: 0; }
+  .rc-work .rc-return:not(.rc-ex-shortcut) :is(span,svg:last-child) { display: inline-flex; }
+  .rc-work:has(.rc-return:not(.rc-ex-shortcut)) .rc-switch { margin-right: 0; }
+  .rc-work .search-field input { font-size: 16px; }
+  .rc-filter .rc-body-only { white-space: normal; max-width: 40%; }
+  .rc-work .rc-filters { grid-template-columns: minmax(0,1fr); }
+  .rc-work .rc-filters .rc-choice { flex: 1; }
+  .rc-work .rc-filters:not([data-motions=true]) .rc-filter { grid-column: 1/-1; }
+  .rc-work .rc-filters:not([data-motions=true]) .rc-tools { grid-column: 1/-1; grid-row: auto; }
+  .rc-work .rc-filters:not([data-motions=true]) .search-field { grid-row: auto; }
+  .rc-work .rc-filters .rc-choice button { overflow-wrap: anywhere; }
+  .rc-work .rc-bar { flex-wrap: wrap; }
+  .rc-work .rc-bar .rc-link { padding-inline: 0; }
+  .rc-work .rc-part .rc-entry strong { font-size: 12px; }
+}

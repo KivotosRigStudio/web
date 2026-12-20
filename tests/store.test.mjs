@@ -288,7 +288,7 @@ test('loading a formation removes world and socket props, their selection and du
   assert.equal(useStudioStore.getState().slots[0].endClip, combo.members[0].end)
 })
 
-test('all drawer opening paths are exclusive through 900px and independent above it', t => {
+test('drawer opening is exclusive on narrow windows and touch tablets', t => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, 'window', previous)
@@ -311,4 +311,14 @@ test('all drawer opening paths are exclusive through 900px and independent above
     updateUI({ leftOpen: false, rightOpen: false })
     assert.deepEqual(drawers(), [false, false])
   }
+  globalThis.window = {
+    innerWidth: 1024,
+    matchMedia: query => ({ matches: query.includes('(pointer: coarse)') && query.includes('1180px') }),
+  }
+  updateUI({ leftOpen: true })
+  updateUI({ rightOpen: true })
+  assert.deepEqual(drawers(), [false, true])
+  updateUI({ leftOpen: true })
+  assert.deepEqual(drawers(), [true, false])
+  updateUI({ leftOpen: false })
 })

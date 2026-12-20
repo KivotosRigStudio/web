@@ -110,23 +110,97 @@ nav.studio-modes svg { width: 16px; height: 16px }
   .topbar[data-integrated=true] nav.studio-modes .studio-music { padding-inline:5px }
   .workspace:has(.topbar[data-integrated=true]) .weapon-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
-@media (max-width: 900px) {
-  .workspace > header.topbar[data-integrated=true] {grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
-  .topbar[data-integrated=true] .topbar-brand,.topbar[data-integrated=true] .slot-pills {display:none}
-  .topbar[data-integrated=true] .slot-controls {width:auto}
-  .studio-header {gap:6px; padding:5px 8px}
-  .studio-header nav.studio-modes svg {display:none}
-}
-@media (max-width: 700px) {
-  .workspace:has(> .topbar[data-integrated=true]) {--stage-top:calc(var(--edge-t) + 104px)}
-  .workspace:has(> .topbar[data-integrated=true]) .reopen { top:var(--stage-top) }
+/* On a phone the cast and export tools stay above the stage. The same mode
+   links move to the bottom, including in the 3D player. */
+.topbar .mobile-inspector, nav.studio-modes .mode-more, nav.studio-modes .mode-short {display:none}
+@media (max-width: 900px), (max-width: 1180px) and (pointer: coarse) {
   .workspace > header.topbar[data-integrated=true] {
-    top:var(--edge-t); left:var(--edge-l); right:var(--edge-r);
-    grid-template-columns:minmax(0,1fr) auto; padding:4px; row-gap:2px;
+    inset:var(--edge-t) var(--edge-r) auto var(--edge-l);
+    grid-template-columns:minmax(0,1fr) auto auto;
+    min-height:48px; height:48px; padding:2px 4px; gap:4px;
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+    background:var(--panel-elevated); border-radius:13px;
   }
-  .topbar[data-integrated=true] .slot-controls { justify-self:start; gap:1px }
-  .topbar[data-integrated=true] .slot-controls .mobile-slot-select { width:36px; padding-inline:2px }
-  .topbar[data-integrated=true] .topbar-actions { gap:2px }
-  .topbar[data-integrated=true] nav.studio-modes { grid-column:1/-1; scrollbar-width:thin }
+  .topbar[data-integrated=true] .topbar-brand,
+  .topbar[data-integrated=true] .slot-pills,
+  .topbar[data-integrated=true] .guide-trigger span {display:none}
+  .topbar[data-integrated=true] .mobile-inspector { display:inline-flex }
+  .topbar[data-integrated=true] .topbar-actions {gap:1px}
+  .topbar[data-integrated=true] .topbar-actions :is(.icon-button,.primary,.guide-trigger,.mobile-lang-select) {
+    width:40px; height:42px; min-width:0; padding:0; gap:2px; border:none; box-shadow:none;
+  }
+  .topbar[data-integrated=true] .guide-trigger {border-radius:9px;background:none}
+  .topbar[data-integrated=true] .topbar-actions svg:not(.select-chevron) {width:18px;height:18px}
+  .topbar[data-integrated=true] .topbar-actions .mobile-lang-select {display:flex;align-items:center;justify-content:center;background:none}
+  .topbar[data-integrated=true] .mobile-lang-select .select-value { flex:none }
+  .topbar[data-integrated=true] .slot-controls {
+    width:auto;max-width:none;min-width:0;justify-self:stretch;gap:0;padding:0;
+    border:0;background:transparent;overflow-x:auto;scrollbar-width:none
+  }
+  .topbar[data-integrated=true] .slot-controls .icon-button {width:38px;height:42px;min-width:0}
+  .topbar[data-integrated=true] .slot-controls .mobile-slot-select {width:40px;min-width:0;height:40px;padding-inline:5px}
+  .topbar[data-integrated=true] .slot-controls .icon-button svg {width:17px;height:17px}
+  .topbar[data-integrated=true] .slot-pill {width:100%;height:38px;padding:0 8px;font-size:13px}
+  .topbar[data-integrated=true] nav.studio-modes a {height:42px;padding-inline:8px}
+  .studio-header {gap:6px; padding:4px 8px}
+  .studio-header nav.studio-modes svg {display:none}
+  nav.studio-modes {overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+  nav.studio-modes :is(a,.studio-music) {scroll-snap-align:center}
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 1180px) and (pointer: coarse) and (orientation: portrait) {
+  .workspace > header.topbar[data-integrated=true] { grid-template-columns:minmax(0,1fr) auto; }
+  .topbar[data-integrated=true] .slot-pills[data-multiple=false] { display:flex;min-width:0; }
+  .topbar[data-integrated=true] .slot-pill>span {white-space:nowrap}
+  .topbar[data-integrated=true] nav.studio-modes, .studio-header nav.studio-modes {
+    position:fixed; z-index:10; bottom:max(6px,env(safe-area-inset-bottom));
+    left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+    flex-wrap:nowrap;height:60px;padding:3px;gap:1px;
+    border:1px solid var(--panel-border,var(--line));border-radius:15px;
+    background:var(--solid,#fff);
+    box-shadow:0 3px 15px #132e5610;
+    scrollbar-width:none;
+  }
+  :is(.topbar[data-integrated=true],.studio-header) nav.studio-modes :is(a,.studio-music) {
+    flex:1 0 auto;flex-direction:column;gap:4px;min-width:61px;height:52px;
+    font-size:12px;line-height:1.1;margin:0;padding:3px 8px;
+  }
+  :is(.topbar[data-integrated=true],.studio-header) nav.studio-modes :is(a,.studio-music) svg {
+    display:block;width:19px;height:19px
+  }
+  nav.studio-modes a[aria-current]::after,nav.studio-modes .studio-music::before {display:none}
+  nav.studio-modes a[aria-current] { font-weight:750 }
+  nav.studio-modes .mode-short { display:inline }
+  nav.studio-modes a:has(.mode-short) span:first-of-type { display:none }
+  .topbar[data-integrated=true]:has(nav[data-expanded=true]) { z-index:11 }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  :is(.topbar[data-integrated=true],.studio-header) nav.studio-modes {
+    display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:0;
+    height:auto;overflow:visible;
+  }
+  :is(.topbar[data-integrated=true],.studio-header) nav.studio-modes :is(a,.studio-music,.mode-more) {
+    display:inline-flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;
+    min-width:0;grid-column:span 4;height:52px;padding:2px;border:0;border-radius:10px;
+    font:600 12px/1.12 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:normal;text-align:center;
+  }
+  :is(.topbar[data-integrated=true],.studio-header) nav.studio-modes :is(.extra-mode,.studio-music) {
+    grid-column:span 5;grid-row:1;height:60px;
+  }
+  :is(.topbar[data-integrated=true],.studio-header) nav.studio-modes[data-expanded=false] :is(.extra-mode,.studio-music) {display:none}
+  .studio-modes .mode-more {color:var(--text-secondary,var(--muted))}
+  .studio-modes .mode-more svg {width:19px;height:19px}
+  .studio-modes .mode-more[aria-expanded=true],
+  .studio-modes:has(.extra-mode[aria-current]) .mode-more {color:var(--ink-accent,var(--primary));background:var(--accent-soft,var(--pale))}
+}
+@media (max-width: 440px) and (orientation: portrait) {
+  /* A duet needs four slot controls, five actions and an extra link in an iframe. */
+  .workspace > header.topbar[data-integrated=true] {gap:2px;--tool-size:min(40px,(100vw - 38px) / 9)}
+  .workspace > header.topbar[data-integrated=true]:has(.window-link) {--tool-size:min(40px,(100vw - 38px) / 10)}
+  .topbar[data-integrated=true] .topbar-actions :is(.icon-button,.primary,.guide-trigger,.mobile-lang-select),
+  .topbar[data-integrated=true] .slot-controls :is(.mobile-slot-select,.icon-button) {width:var(--tool-size)}
+  .topbar[data-integrated=true] .slot-controls .mobile-slot-select {padding-inline:2px}
+}
+@media (max-width: 700px) and (orientation:landscape) {
+  .topbar[data-integrated=true] .topbar-actions :is(.icon-button,.primary,.guide-trigger,.mobile-lang-select) {width:36px}
   .studio-header .brand {display:none}
 }

@@ -1,4 +1,4 @@
-import { ChevronRight, Clapperboard, LoaderCircle, Play, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clapperboard, LoaderCircle, Play, Search, X } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { hideNonBodyLabel } from '../../i18n/nativeActuation'
 import { useStudioStore, useText } from '../../store/useStudioStore'
@@ -83,6 +83,7 @@ export function Browser({ category, setCategory, query, setQuery, cards,
   const categoryName = (k: Category) => import.meta.env.LOCAL_PLAYER && !composing && k==='formation'
     ? l('dragPickup') : k==='takes' && lang==='zh' ? '剧情单人动作' : l(k)
   const section = sectionFor(category)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const localMotions=import.meta.env.LOCAL_PLAYER && !composing && !dedicated
   const onlyBody=<label className="rc-body-only" title={hideNonBodyLabel(lang)}>
     <input type="checkbox" aria-label={hideNonBodyLabel(lang)} checked={hideNonBody}
@@ -110,10 +111,15 @@ export function Browser({ category, setCategory, query, setQuery, cards,
     <>
       {category === 'nativeCutins' && <small className="rc-drag-hint">{l('nativeHint')}</small>}
       {category === 'formation' && !composing && <small className="rc-drag-hint">{l('dragHint')}</small>}
-      <div className="rc-filters" data-motions={localMotions}>
+      <div className="rc-filters" data-motions={localMotions} data-categories={categoriesOpen}>
         {localMotions&&<div className="rc-filter">
           <SearchField value={query} change={setQuery}/>
           {!status&&<span className="counter" aria-live="polite">{cards.length}</span>}
+          <button className="motion-categories" aria-expanded={categoriesOpen} aria-label={l('category')}
+            onClick={()=>setCategoriesOpen(!categoriesOpen)}>
+            <span>{category === 'model' && (!group || group === 'all') && !hideNonBody ? l('category') : categoryName(category)}</span>
+            <ChevronDown size={14}/>
+          </button>
         </div>}
         <div className="rc-filter">
           {options.length > 0 && options.length <= 4 &&

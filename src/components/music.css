@@ -16,6 +16,7 @@ dialog.music-panel {
 .music-panel header {font-size:17px;margin-bottom:14px}
 .music-panel header>button,.music-panel output {margin-left:auto}
 .music-body {display:grid;grid-template-columns:205px minmax(0,1fr);gap:22px}
+.music-body > *,.music-body label,.music-body input {min-width:0}
 .music-panel aside {display:flex;flex-direction:column;gap:15px;border-right:1px solid #9cb2c93d;padding-right:18px}
 .music-panel aside label {display:flex;flex-wrap:wrap;gap:8px;font-size:13px}
 .music-panel input[type=range],.music-panel audio {width:100%;accent-color:#009aef}
@@ -36,8 +37,46 @@ dialog.music-panel {
 .music-preview strong {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .music-preview button {background:#008be4;color:#fff}
 .music-panel [role=alert] {color:#be4c18}
-@media(max-width:680px) {
-  .music-body {grid-template-columns:1fr;gap:12px}
-  .music-panel aside {display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0;padding:0}
-  .music-list {height:32vh}
+@media (max-width: 900px), (max-width: 1180px) and (pointer: coarse) {
+  dialog.music-panel {
+    box-sizing:border-box; width:min(780px,calc(100vw - max(16px,env(safe-area-inset-left) + env(safe-area-inset-right))));
+    max-height:calc(100dvh - max(16px,env(safe-area-inset-top) + env(safe-area-inset-bottom)));padding:12px 14px;
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  .music-panel header {margin-bottom:8px}
+  .music-panel header button,.music-panel aside button {min-height:40px}
+  .music-panel .music-body {gap:12px}
+  .music-panel .music-search input {font-size:16px}
+  .music-panel .music-search span {flex:none}
+  .music-panel input[type=range] {height:24px;margin:0;touch-action:pan-y}
+  .music-panel .music-list {overscroll-behavior:contain;height:clamp(144px,30dvh,330px)}
+  .music-panel .music-list button {min-height:44px;gap:6px}
+  .music-panel .music-list span {min-width:26px}
+  .music-preview {flex-wrap:wrap;gap:8px}
+  .music-preview button {min-height:42px}
+  .music-preview label {display:flex;align-items:center;gap:5px;min-height:40px}
+  .music-preview label input {width:18px;height:18px;margin:0}
+  .music-preview strong {min-width:0}
+  .music-panel .music-current strong {font-size:13px}
 }
+@media(max-width:680px) and (orientation:portrait) {
+  .music-body {grid-template-columns:minmax(0,1fr)}
+  .music-panel aside {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;border:0;padding:0}
+  .music-panel aside label {gap:2px 6px}
+  .music-panel .music-mute {grid-column:2;grid-row:3}
+  .music-panel .music-reset {grid-column:1/-1}
+  .music-panel .music-current {margin:0;align-self:center}
+  .music-panel .music-list {height:clamp(132px,100dvh - 532px,314px)}
+}
+@media (max-height:540px) and (orientation:landscape) {
+  dialog.music-panel {padding:6px 12px}
+  .music-panel .music-body {grid-template-columns:minmax(154px,29%) minmax(0,1fr)}
+  .music-panel aside {gap:5px;padding-right:10px}
+  .music-panel aside label {gap:0}
+  .music-panel .music-list {height:clamp(116px,100dvh - 243px,300px)}
+}
+:root[data-keyboard] .music-panel[open] {
+  top:var(--keyboard-top);bottom:auto;max-height:var(--keyboard-height);margin-block:0
+}
+:root[data-keyboard] .music-panel[open] .music-body {display:block}
+:root[data-keyboard] .music-panel[open] aside {display:none}

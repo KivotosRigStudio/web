@@ -113,3 +113,66 @@
   .actor-list .cast-grid { grid-template-columns:minmax(0,1fr) }
   .actor-tabs small,.actor-list .actor-filter-button svg {display:none}
 }
+
+@container actor-list (width >= 500px) {
+  .actor-list .cast-grid {grid-template-columns:repeat(auto-fill,minmax(154px,1fr))}
+}
+@media (max-width: 900px), (max-width: 1180px) and (pointer: coarse) {
+  .actor-sheet > header {padding:4px 8px;gap:8px}
+  .actor-sheet > header button {width:42px;height:42px}
+  .actor-sheet > header b {font-size:15px}
+  .actor-list {padding:7px 10px;gap:6px}
+  .actor-list .cast-search,.actor-list .actor-filter-button {height:42px}
+  .actor-list .cast-search input {font-size:16px}
+  .actor-list .cast-search kbd {display:none}
+  .actor-list .cast-search button {width:34px;height:38px}
+  .actor-list button {font-size:13px}
+  .actor-tabs button,.actor-choices button {min-height:36px; padding-inline:7px}
+  .actor-list .actor-random {width:38px}
+  .actor-tabs small {white-space:nowrap}
+  .actor-list .actor-tags button {min-height:32px}
+  .actor-list .cast-grid {grid-auto-rows:58px;gap:6px}
+  .actor-card .actor-name strong {font-size:14px}
+  .actor-card .actor-name small {font-size:12px}
+  .actor-item .cast-star {width:32px;height:33px;top:0;right:0}
+  .actor-card .actor-marker,.actor-card .actor-ex {right:7px}
+  .actor-item .actor-card {gap:6px;padding-right:26px}
+  .actor-name {flex:1}
+  .actor-facets strong {font-size:13px}
+  .actor-facets section>div {gap:6px}
+  .actor-facets button {min-height:38px;padding:4px 10px}
+  .actor-filter-foot button {min-height:44px;font-size:14px}
+  .character-pane .actor-target button {min-height:46px;padding:6px 9px}
+  .character-pane .actor-target b {font-size:13px}
+  .character-pane .actor-target span {font-size:12px}
+  .actor-sheet .actor-list:has(.actor-filter) :is(.actor-choices,.actor-hint) {display:none}
+  .actor-list:has(.actor-filter) .actor-tabs {display:none}
+  .actor-list :is(.actor-legend,.actor-hint) {line-height:1.3}
+  .actor-sheet .actor-list:has(.actor-choices) .actor-choices button {overflow-wrap:anywhere;min-width:0}
+  .actor-item .actor-card:active {background:var(--pick-selected)}
+  @container actor-list (width < 315px) {
+    .actor-list .actor-tabs button {font-size:12px;padding-inline:6px}
+    .actor-tabs small {display:none}
+    .actor-list .actor-card {padding-inline:4px 22px;gap:4px}
+    .actor-card .actor-name strong {font-size:13px}
+    .actor-card .actor-name small {font-size:11px}
+  }
+}
+@media (max-width: 900px) and (orientation: landscape), (max-width: 1180px) and (pointer: coarse) and (orientation: landscape) {
+  .actor-sheet > header small {display:none}
+  .actor-list .actor-tabs button {min-height:32px}
+  .actor-sheet .actor-list {overflow-y:auto}
+  .actor-sheet .actor-results {min-height:110px}
+  .actor-sheet .actor-results:has(.actor-filter) {min-height:158px}
+}
+@container picker (height < 320px) {
+  .character-pane .actor-list {gap:4px;padding-block:5px}
+  .character-pane .actor-list .cast-grid {grid-auto-rows:51px;gap:4px}
+  .character-pane .actor-list .actor-tabs button {min-height:32px}
+  .character-pane .actor-list .actor-tags button {min-height:28px}
+}
+@container picker (height < 250px) {
+  .character-pane .actor-list {overflow:auto}
+  .character-pane .actor-results {min-height:92px}
+  .character-pane .actor-results:has(.actor-filter) {min-height:154px}
+}

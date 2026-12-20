@@ -8,7 +8,7 @@ import { Viewport3D } from './components/Viewport3D'
 import { LeftDrawer } from './components/LeftDrawer'
 import { RightInspector } from './components/RightInspector'
 import { TimelineDock } from './components/TimelineDock'
-import { useStudioStore, useText } from './store/useStudioStore'
+import { singlePanelQuery, useStudioStore, useText } from './store/useStudioStore'
 import { loadWikiCatalog } from './services/wikiCatalog'
 import { jpActorURL } from './services/jpActors'
 import { preloadModel } from './services/modelCache'
@@ -27,6 +27,27 @@ export function App() {
     document.documentElement.lang=language
     document.documentElement.dataset.theme=theme
   },[theme,language])
+  // The phone keyboard can shrink the visual viewport while the layout viewport stays tall.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const root = document.documentElement
+    const fit = () => {
+      const keyboard = viewport.scale === 1 && innerHeight - viewport.height > 100
+      root.toggleAttribute('data-keyboard', keyboard)
+      if (keyboard) {
+        root.style.setProperty('--keyboard-top', viewport.offsetTop + 'px')
+        root.style.setProperty('--keyboard-height', viewport.height + 'px')
+      }
+    }
+    viewport.addEventListener('resize', fit)
+    viewport.addEventListener('scroll', fit)
+    return () => {
+      viewport.removeEventListener('resize', fit)
+      viewport.removeEventListener('scroll', fit)
+      root.removeAttribute('data-keyboard')
+    }
+  }, [])
   const story = isStoryRoute()
   const hasSlot = useStudioStore(s=>s.slots.length>0)
   useLayoutEffect(() => {
@@ -152,9 +173,12 @@ function Editor() {
           /* The clip picker offers a retry if a package fails to load. */
         })
     }
-    const breakpoint = window.matchMedia('(max-width: 900px)')
-    const onBreakpoint = () =>
-      useStudioStore.getState().updateUI({ leftOpen: !breakpoint.matches, rightOpen: !breakpoint.matches })
+    const breakpoint = window.matchMedia(singlePanelQuery)
+    const onBreakpoint = () => {
+      const { ui, updateUI } = useStudioStore.getState()
+      if (!breakpoint.matches) updateUI({ leftOpen: true, rightOpen: true })
+      else if (ui.leftOpen && ui.rightOpen) updateUI(ui.right === 'export' ? { leftOpen: false } : { rightOpen: false })
+    }
     breakpoint.addEventListener('change', onBreakpoint)
     if (state.wiki === 'connecting') void loadWikiCatalog().then(({ models, status }) => {
       if (live) useStudioStore.getState().setCatalog(models, status)
@@ -167,7 +191,7 @@ function Editor() {
     }
   }, [])
   return (
-    <main className="workspace" data-left={ui.leftOpen} data-right={ui.rightOpen}>
+    <main className="workspace" data-integrated={!!import.meta.env.LOCAL_PLAYER} data-left={ui.leftOpen} data-right={ui.rightOpen}>
       <Viewport3D />
       <TopBar />
       <LeftDrawer />

@@ -411,7 +411,11 @@ function patchSlot(slot: Slot, change: Partial<Slot>): Slot {
   if (change.clip !== undefined) next.clipSelectionRevision = (slot.clipSelectionRevision ?? 0) + 1
   return next
 }
-const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches
+export const singlePanelQuery = '(max-width: 900px), (max-width: 1180px) and (pointer: coarse)'
+export function singlePanel() {
+  return typeof window !== 'undefined' && (window.matchMedia?.(singlePanelQuery).matches ?? window.innerWidth <= 900)
+}
+const mobile = singlePanel()
 export const useStudioStore = create<StudioState>((set, get) => {
   const updateActive = (change: Partial<Slot>) =>
     set((state) => {
@@ -634,7 +638,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
     updateUI: (value) =>
       set((s) => {
         const ui = { ...s.ui, ...value }
-        if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+        if (singlePanel()) {
           if (value.leftOpen) ui.rightOpen = false
           else if (value.rightOpen) ui.leftOpen = false
         }

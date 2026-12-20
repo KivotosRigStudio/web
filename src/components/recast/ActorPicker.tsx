@@ -71,7 +71,7 @@ export function ActorList({target,context,selected,choose,available,includeLocal
     if (grid.current) grid.current.scrollTop=view.filters===filters?view.top:0
   },[query,scope,filters,onlyAvailable,matrix])
   useLayoutEffect(()=>{
-    if (close) {
+    if (close && !window.matchMedia('(pointer: coarse)').matches) {
       input.current?.focus({preventScroll:true})
       input.current?.select()
     }
@@ -144,6 +144,7 @@ export function ActorList({target,context,selected,choose,available,includeLocal
   }
   const reset=()=>setFilters(emptyActorFilters,{onlyAvailable:false})
   const pick=(id:string)=>{
+    input.current?.blur()
     choose(id)
     close?.()
   }
@@ -159,7 +160,7 @@ export function ActorList({target,context,selected,choose,available,includeLocal
         {query?<button type="button" aria-label={t('clearSearch')} onClick={()=>{patch({query:''});input.current?.focus()}}><X size={14}/></button>:<kbd>/</kbd>}
       </label>
       <button className="actor-filter-button" aria-expanded={expanded} aria-label={t('actorFilters')} data-active={!!count}
-        onClick={()=>expand(!expanded)}><SlidersHorizontal size={15}/>{t('actorFilters')}{count>0&&<b>{count}</b>}</button>
+        onClick={()=>{input.current?.blur(); expand(!expanded)}}><SlidersHorizontal size={15}/>{t('actorFilters')}{count>0&&<b>{count}</b>}</button>
     </div>
     <div className="actor-tabs">
       {tabs.map(key=><button key={key} aria-pressed={scope===key} onClick={()=>patch({scope:key})}>{t(key)}</button>)}

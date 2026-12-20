@@ -50,7 +50,7 @@ Press `?` or select the book in the top bar for the 16-page guide. Choose a blue
 
 ## Save a transparent loop or a video with sound
 
-1. Left-drag to orbit, right-drag to pan and scroll to zoom. Pause with Space and step with `←` / `→`. In landscape on a phone, close the panels and reopen them at the screen edges.
+1. Left-drag to orbit, right-drag to pan and scroll to zoom. Pause with Space and step with `←` / `→`. On a phone, switch modes at the bottom in portrait or at the top in landscape. Drag the timeline dot to scrub and the blue handles to trim. Tap the four arrows to expand the preview.
 2. Open **Export** or the image and video section on the right in 3D scenes. Choose the frame and an original, preset or custom resolution. Try a square frame for an avatar.
 3. Start with **480 px, 15 fps, Transparent** and **Trim to 3 seconds**. Check both endpoints. Adjust GIF palette and quality in the advanced options, then render and save. Use PNG for a still or PNG ZIP for an image sequence.
 4. For video, preview a track under **Music** and apply it. Balance music, voice and effects. Include audio and choose MP4 or WebM according to browser support. MP4 fills transparent areas with a solid color. GIFs are silent.

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Download, ExternalLink, Moon, Plus, Sun, X } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Download, ExternalLink, Moon, Plus, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { languages, type Language } from '../i18n'
 import { exchangeRoles } from '../services/recastStage'
 import { screenOrder } from './recast/positions'
@@ -151,6 +151,15 @@ export function TopBar() {
             <ExternalLink size={16} />
           </a>
         )}
+        {local && <IconButton
+          className="mobile-inspector"
+          label={t(ui.rightOpen && !exporting ? 'showLibrary' : 'showInspector')}
+          aria-pressed={ui.rightOpen && !exporting}
+          onClick={() => setUI(ui.rightOpen && !exporting
+            ? { leftOpen: true } : { rightOpen: true, right: ui.right === 'export' ? 'adjust' : ui.right })}
+        >
+          <SlidersHorizontal size={18} />
+        </IconButton>}
         <button
           className="primary export-button"
           aria-pressed={exporting}

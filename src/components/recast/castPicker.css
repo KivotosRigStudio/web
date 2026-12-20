@@ -30,3 +30,17 @@
 .rc-work .cast-actions button:is([aria-pressed=true],:hover) {background:var(--accent-soft); color:var(--ink-accent)}
 .cast-picker[disabled] {opacity:.65}
 .cast-picker[disabled] button {cursor:wait}
+
+@media (max-width: 900px), (max-width: 1180px) and (pointer: coarse) {
+  .cast-picker .cast-fields {gap:6px;grid-template-columns:minmax(0,1fr);container:parts / inline-size}
+  .cast-picker .cast-row button {width:40px;height:40px}
+  .cast-picker .cast-row .cast-pick {gap:5px;font-size:13px}
+  .cast-picker .cast-row .cast-pick b {font-size:12px}
+  .cast-picker .cast-actions button {min-height:40px}
+  .cast-picker .cast-row svg {width:17px;height:17px}
+  @container parts (width < 256px) {
+    .cast-picker .cast-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .cast-picker .cast-row .cast-pick {grid-column:1/-1}
+    .cast-picker .cast-row button {width:100%}
+  }
+}

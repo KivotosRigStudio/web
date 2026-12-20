@@ -12,7 +12,7 @@ import {
 } from '../services/furniturePack'
 import { normalizeSearch } from '../services/wikiCatalog'
 import { donorPartAvailable } from '../services/donorParts'
-import { useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
+import { singlePanel, useActiveSlot, useStudioStore, useText } from '../store/useStudioStore'
 import type { MessageKey } from '../i18n'
 import { BoneSelect, DropFiles, ModelSelect } from './InteractionControls'
 import { Portrait, SelectBox, useModelLabel } from './shared'
@@ -103,7 +103,7 @@ function borrow(id: string, subset: string, clip = '', slotId: number | null = n
   prop.bone = bone
   s.upsertProp(prop)
   s.selectProp(prop.id)
-  s.updateUI({ right: 'adjust', rightOpen: typeof window === 'undefined' || window.innerWidth > 900 })
+  s.updateUI({ right: 'adjust', rightOpen: !singlePanel() })
 }
 function PropRow({ model }: { model: PropModel }) {
   const t = useText(),
