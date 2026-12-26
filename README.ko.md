@@ -8,7 +8,11 @@
 
 블루 아카이브의 학생에게 다른 학생의 모션을 입혀 보세요. 카메라와 소리를 조절하고 브라우저에서 투명 GIF나 영상으로 저장할 수 있습니다.
 
-**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　**[Android APK 다운로드](https://github.com/KivotosRigStudio/android/releases/latest/download/KivotosRigStudio-Android-universal.apk)**
+
+Android 11+ · ARM64 / x86_64 · [설치 방법 및 계정 관련 주의 사항](https://github.com/KivotosRigStudio/android#readme)
+
+통합 APK에 Unity EX 플레이어가 포함되어 있습니다. 기기에 저장된 게임 데이터를 읽으려면 Shizuku 권한을 허용하세요.
 
 [![히나의 눈과 아루의 입으로 아루의 EX를 연기하는 아이리](public/guide/ko/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
 

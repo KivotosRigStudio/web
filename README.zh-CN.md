@@ -8,7 +8,11 @@
 
 给《蔚蓝档案》的学生换动作、换搭档、换部件，在浏览器里拍一段自己的演出。
 
-**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　**[下载 Android 通用 APK](https://github.com/KivotosRigStudio/android/releases/latest/download/KivotosRigStudio-Android-universal.apk)**
+
+Android 11+ · ARM64 / x86_64 · [首次安装与账号风险](https://github.com/KivotosRigStudio/android#readme)
+
+通用包内含 Unity EX 播放器。读取本机游戏资源时需授权 Shizuku。
 
 [![爱理借用爱露的 EX，眼睛使用日奈的贴图，嘴型使用爱露的贴图](public/guide/zh/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
 

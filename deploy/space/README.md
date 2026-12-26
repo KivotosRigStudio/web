@@ -22,4 +22,10 @@ Choose Actor A and Motion source B with the same character picker. Pause and rep
 
 Use a browser with WebGL 2. Models, music and scenes load on demand. For full-screen viewing, open the studio directly.
 
+## Android
+
+**[Download the universal APK](https://github.com/KivotosRigStudio/android/releases/latest/download/KivotosRigStudio-Android-universal.apk)** · [Setup and account risks](https://github.com/KivotosRigStudio/android#readme)
+
+The APK includes the Unity EX player for Android 11 or later on ARM64 and x86_64. To read game files on the device, grant access through Shizuku. You can also open your own GLB files directly.
+
 This is an unofficial, non-commercial fan project. Blue Archive characters, models, animation and audio belong to their respective rights holders.

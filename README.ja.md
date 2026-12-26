@@ -8,7 +8,11 @@
 
 『ブルーアーカイブ』の生徒を別の生徒の演出に登場させてみましょう。カメラや音量を調整し、ブラウザーから透過 GIF や動画に書き出せます。
 
-**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　**[Android 版 APK をダウンロード](https://github.com/KivotosRigStudio/android/releases/latest/download/KivotosRigStudio-Android-universal.apk)**
+
+Android 11+ · ARM64 / x86_64 · [インストール手順とアカウントに関する注意事項](https://github.com/KivotosRigStudio/android#readme)
+
+共通 APK には Unity の EX プレイヤーが含まれています。端末内のゲームデータを読み込むには Shizuku の許可が必要です。
 
 [![ヒナの目とアルの口でアルの EX を演じるアイリ](public/guide/ja/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
 

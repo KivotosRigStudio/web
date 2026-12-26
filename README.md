@@ -8,7 +8,11 @@
 
 Cast a Blue Archive student in another student’s scene. Choose the camera, mix the audio and export a transparent loop or a video in your browser.
 
-**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　[Android](https://github.com/KivotosRigStudio/android)
+**[GitHub Pages](https://kivotosrigstudio.github.io/web/)**　·　**[Hugging Face](https://8cx4sqbvjjyvlt-kivotos-studio.static.hf.space/)**　·　**[Download Android APK](https://github.com/KivotosRigStudio/android/releases/latest/download/KivotosRigStudio-Android-universal.apk)**
+
+Android 11+ · ARM64 / x86_64 · [Setup and account risks](https://github.com/KivotosRigStudio/android#readme)
+
+The universal APK includes the Unity EX player. To use game files on your device, grant access through Shizuku.
 
 [![Airi performing Aru’s EX with Hina’s eyes and Aru’s mouth](public/guide/en/face.webp)](https://kivotosrigstudio.github.io/web/?jp=10000&actor=Airi&sequence=Exs&t=1.2&play=0)
 
